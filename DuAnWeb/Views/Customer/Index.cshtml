@@ -1,0 +1,36 @@
+@model DuAnWeb.Models.ViewModels.Customer.CustomerHomeViewModel
+
+@{
+    ViewData["Title"] = "Menu khach hang";
+}
+
+<section class="customer-menu">
+    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-4">
+        <div>
+            <p class="text-uppercase text-muted small mb-1">Customer QR/Menu</p>
+            <h1 class="h3 mb-1">Menu @Model.TableName</h1>
+            <p class="text-muted mb-0">QR token: <code>@Model.QrToken</code></p>
+        </div>
+        <div class="align-self-md-end">
+            <span class="badge text-bg-success">QR hop le</span>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        @foreach (var item in Model.MenuItems)
+        {
+            <div class="col-12 col-md-6 col-lg-4">
+                <article class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between gap-3">
+                            <h2 class="h5 card-title mb-1">@item.Name</h2>
+                            <span class="text-nowrap fw-semibold">@item.Price.ToString("N0") d</span>
+                        </div>
+                        <p class="small text-muted mb-2">@item.CategoryName</p>
+                        <p class="card-text">@item.Description</p>
+                    </div>
+                </article>
+            </div>
+        }
+    </div>
+</section>
