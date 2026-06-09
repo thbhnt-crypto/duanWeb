@@ -1,0 +1,40 @@
+## Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Build output
+bin/
+obj/
+[Bb]uild/
+[Rr]elease/
+[Dd]ebug/
+x64/
+x86/
+
+## ASP.NET / .NET
+*.db
+*.db-shm
+*.db-wal
+appsettings.Local.json
+appsettings.*.Local.json
+
+## Packages and publish output
+packages/
+publish/
+*.nupkg
+
+## Logs
+*.log
+logs/
+
+## OS files
+Thumbs.db
+Desktop.ini
+
+## Large local archives
+*.zip
+*.rar
+*.7z
