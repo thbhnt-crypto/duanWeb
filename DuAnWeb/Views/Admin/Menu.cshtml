@@ -1,0 +1,137 @@
+@model DuAnWeb.Models.ViewModels.Admin.AdminMenuViewModel
+@{
+    ViewData["Title"] = "Quản lý thực đơn";
+    Layout = "_AdminLayout";
+}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">MENU MANAGEMENT</p>
+        <h1>Danh mục và món ăn</h1>
+        <p>Quản lý dữ liệu thực đơn dùng chung cho luồng khách hàng và bếp.</p>
+    </div>
+</div>
+
+<section class="content-card">
+    <div class="section-heading">
+        <h2>Thêm danh mục</h2>
+    </div>
+    <form asp-action="CreateCategory" method="post" class="inline-form">
+        <input name="CategoryName" placeholder="Tên danh mục" required maxlength="100" />
+        <input name="DisplayOrder" type="number" min="0" value="@(Model.Categories.Count + 1)" aria-label="Thứ tự" />
+        <button type="submit">Thêm danh mục</button>
+    </form>
+
+    <div class="table-responsive mt-3">
+        <table class="admin-table">
+            <thead><tr><th>Danh mục</th><th>Thứ tự</th><th>Số món</th><th>Trạng thái</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var category in Model.Categories)
+            {
+                <tr>
+                    <td colspan="5">
+                        <details>
+                            <summary>
+                                <span>@category.CategoryName</span>
+                                <span>@category.DisplayOrder</span>
+                                <span>@category.MenuItemCount</span>
+                                <span class="status-pill @(category.IsActive ? "active" : "inactive")">@(category.IsActive ? "Hoạt động" : "Tạm dừng")</span>
+                                <span>Chỉnh sửa</span>
+                            </summary>
+                            <div class="edit-panel">
+                                <form asp-action="UpdateCategory" method="post" class="inline-form">
+                                    <input type="hidden" name="id" value="@category.CategoryId" />
+                                    <input name="CategoryName" value="@category.CategoryName" required maxlength="100" />
+                                    <input name="DisplayOrder" type="number" min="0" value="@category.DisplayOrder" />
+                                    <label class="checkbox-field"><input name="IsActive" type="checkbox" value="true" checked="@category.IsActive" /> Hoạt động</label>
+                                    <button type="submit">Lưu</button>
+                                </form>
+                                <form asp-action="DeleteCategory" method="post" data-confirm="Xóa danh mục này?">
+                                    <input type="hidden" name="id" value="@category.CategoryId" />
+                                    <button type="submit" class="danger-button">Xóa</button>
+                                </form>
+                            </div>
+                        </details>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="content-card mt-4">
+    <div class="section-heading"><h2>Thêm món ăn</h2></div>
+    <form asp-action="CreateMenuItem" method="post" enctype="multipart/form-data" class="menu-form-grid">
+        <select name="CategoryId" required>
+            <option value="">Chọn danh mục</option>
+            @foreach (var category in Model.Categories.Where(x => x.IsActive))
+            {
+                <option value="@category.CategoryId">@category.CategoryName</option>
+            }
+        </select>
+        <input name="ItemName" placeholder="Tên món" required maxlength="150" />
+        <input name="Price" type="number" min="0" step="1000" placeholder="Giá bán" required />
+        <input name="Description" placeholder="Mô tả" maxlength="500" />
+        <input name="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp" />
+        <label class="checkbox-field"><input name="IsAvailable" type="checkbox" value="true" checked /> Mở bán</label>
+        <button type="submit">Thêm món</button>
+    </form>
+
+    <div class="menu-list mt-4">
+    @foreach (var item in Model.MenuItems)
+    {
+        <article class="menu-row">
+            <div class="menu-thumb">
+                @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                {
+                    <img src="@item.ImageUrl" alt="@item.ItemName" />
+                }
+                else
+                {
+                    <span>@item.ItemName[..1].ToUpperInvariant()</span>
+                }
+            </div>
+            <div class="menu-info">
+                <small>@item.CategoryName</small>
+                <h3>@item.ItemName</h3>
+                <p>@item.Description</p>
+            </div>
+            <strong class="price">@item.Price.ToString("N0") đ</strong>
+            <span class="status-pill @(item.IsAvailable ? "active" : "inactive")">@(item.IsAvailable ? "Đang bán" : "Tạm hết")</span>
+            <div class="row-actions">
+                <form asp-action="SetAvailability" method="post">
+                    <input type="hidden" name="id" value="@item.ItemId" />
+                    <input type="hidden" name="isAvailable" value="@(!item.IsAvailable)" />
+                    <button type="submit" class="secondary-button">@(item.IsAvailable ? "Tạm dừng" : "Mở bán")</button>
+                </form>
+                <details class="edit-details">
+                    <summary>Sửa</summary>
+                    <div class="edit-popover">
+                        <form asp-action="UpdateMenuItem" method="post" enctype="multipart/form-data" class="stack-form">
+                            <input type="hidden" name="id" value="@item.ItemId" />
+                            <input type="hidden" name="ImageUrl" value="@item.ImageUrl" />
+                            <select name="CategoryId">
+                                @foreach (var category in Model.Categories.Where(x => x.IsActive))
+                                {
+                                    <option value="@category.CategoryId" selected="@(category.CategoryId == item.CategoryId)">@category.CategoryName</option>
+                                }
+                            </select>
+                            <input name="ItemName" value="@item.ItemName" required />
+                            <input name="Price" type="number" min="0" step="1000" value="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+                            <textarea name="Description" rows="3">@item.Description</textarea>
+                            <input name="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp" />
+                            <label><input name="IsAvailable" type="checkbox" value="true" checked="@item.IsAvailable" /> Mở bán</label>
+                            <label><input name="IsActive" type="checkbox" value="true" checked="@item.IsActive" /> Hoạt động</label>
+                            <button type="submit">Lưu thay đổi</button>
+                        </form>
+                        <form asp-action="DeleteMenuItem" method="post" data-confirm="Xóa món này?">
+                            <input type="hidden" name="id" value="@item.ItemId" />
+                            <button type="submit" class="danger-button">Xóa món</button>
+                        </form>
+                    </div>
+                </details>
+            </div>
+        </article>
+    }
+    </div>
+</section>

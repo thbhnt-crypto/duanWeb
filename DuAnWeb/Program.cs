@@ -1,7 +1,41 @@
+using DuAnWeb.Data;
+using DuAnWeb.Models.Entities;
+using DuAnWeb.Services;
+using DuAnWeb.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/Account/Login";
+        options.AccessDeniedPath = "/Account/AccessDenied";
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = true;
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("ADMIN"));
+    options.AddPolicy("CashierOnly", policy => policy.RequireRole("CASHIER"));
+    options.AddPolicy("KitchenOnly", policy => policy.RequireRole("KITCHEN"));
+});
+
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IMenuService, MenuService>();
+builder.Services.AddScoped<ITableService, TableService>();
+builder.Services.AddScoped<IQrService, QrService>();
 
 var app = builder.Build();
 
@@ -18,10 +52,21 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
-app.Run();
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var db = services.GetRequiredService<ApplicationDbContext>();
+    var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseStartup");
+
+    await db.Database.MigrateAsync();
+    await DbSeeder.SeedAsync(db, services.GetRequiredService<IPasswordHasher<User>>(), logger);
+}
+
+await app.RunAsync();

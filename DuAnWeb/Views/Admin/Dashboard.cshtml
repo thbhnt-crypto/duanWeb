@@ -1,0 +1,32 @@
+@model DuAnWeb.Models.Dtos.AdminDashboardDto
+@{
+    ViewData["Title"] = "Tổng quan";
+    Layout = "_AdminLayout";
+}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">F0-F2 FOUNDATION</p>
+        <h1>Tổng quan vận hành</h1>
+        <p>Nền dữ liệu, phân quyền, thực đơn và bàn QR đã được kết nối.</p>
+    </div>
+    <a asp-action="Menu" class="primary-link">Quản lý thực đơn</a>
+</div>
+
+<section class="stat-grid">
+    <article class="stat-card"><span>Danh mục hoạt động</span><strong>@Model.CategoryCount</strong></article>
+    <article class="stat-card"><span>Món đang quản lý</span><strong>@Model.MenuItemCount</strong></article>
+    <article class="stat-card"><span>Món đang mở bán</span><strong>@Model.AvailableItemCount</strong></article>
+    <article class="stat-card"><span>Tổng số bàn</span><strong>@Model.TableCount</strong></article>
+    <article class="stat-card"><span>Bàn đang phục vụ</span><strong>@Model.ServingTableCount</strong></article>
+    <article class="stat-card"><span>Tài khoản nội bộ</span><strong>@Model.UserCount</strong></article>
+</section>
+
+<section class="content-card mt-4">
+    <h2>Trạng thái module người 1</h2>
+    <div class="check-grid">
+        <span>Database LocalDB</span><strong>Đã cấu hình</strong>
+        <span>Cookie Authentication</span><strong>Đã bật</strong>
+        <span>ADMIN / CASHIER / KITCHEN</span><strong>Đã seed</strong>
+        <span>Danh mục / món / bàn QR</span><strong>Sẵn sàng</strong>
+    </div>
+</section>

@@ -1,0 +1,28 @@
+@model IReadOnlyList<DuAnWeb.Models.Dtos.AdminTableDto>
+@{
+    ViewData["Title"] = "Bàn và QR";
+    Layout = "_AdminLayout";
+}
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">TABLE & QR</p>
+        <h1>Quản lý bàn</h1>
+        <p>20 bàn đã được seed với QR token riêng, sẵn sàng cho module khách hàng.</p>
+    </div>
+</div>
+
+<section class="table-card-grid">
+@foreach (var table in Model)
+{
+    <article class="qr-card">
+        <div class="qr-card-header">
+            <div><small>@table.TableCode</small><h2>@table.TableName</h2></div>
+            <span class="status-pill @(table.Status == "EMPTY" ? "active" : "warning")">@table.Status</span>
+        </div>
+        <img src="@table.QrImagePath" alt="QR @table.TableName" class="qr-image" />
+        <p>Sức chứa: @(table.Capacity ?? 0) khách</p>
+        <input value="@table.QrUrl" readonly aria-label="Đường dẫn QR" />
+        <a href="@table.QrUrl" target="_blank" rel="noopener">Mở đường dẫn QR</a>
+    </article>
+}
+</section>

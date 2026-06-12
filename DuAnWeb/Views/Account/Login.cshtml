@@ -1,0 +1,58 @@
+@model DuAnWeb.Models.ViewModels.Account.LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Đăng nhập - OrderQR</title>
+    <link rel="stylesheet" href="~/css/login.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="login-shell">
+        <section class="login-brand">
+            <p class="eyebrow">ORDERQR RESTAURANT</p>
+            <h1>Vận hành nhà hàng trên một hệ thống thống nhất.</h1>
+            <p>Quản trị thực đơn, bàn QR và phân quyền nhân viên từ nền MVC chung.</p>
+            <div class="demo-accounts">
+                <strong>Tài khoản demo</strong>
+                <span>admin / 123456</span>
+                <span>cashier / 123456</span>
+                <span>kitchen / 123456</span>
+            </div>
+        </section>
+
+        <section class="login-card">
+            <div>
+                <p class="eyebrow">KHU VỰC NỘI BỘ</p>
+                <h2>Đăng nhập</h2>
+                <p class="muted">Chọn đúng khu vực được cấp quyền.</p>
+            </div>
+
+            <form asp-action="Login" method="post">
+                <input asp-for="ReturnUrl" type="hidden" />
+                <div asp-validation-summary="ModelOnly" class="validation"></div>
+
+                <div class="area-tabs">
+                    <label><input asp-for="Area" type="radio" value="ADMIN" /> Admin</label>
+                    <label><input asp-for="Area" type="radio" value="CASHIER" /> Thu ngân</label>
+                    <label><input asp-for="Area" type="radio" value="KITCHEN" /> Nhà bếp</label>
+                </div>
+
+                <label asp-for="Username"></label>
+                <input asp-for="Username" autocomplete="username" autofocus />
+                <span asp-validation-for="Username" class="validation"></span>
+
+                <label asp-for="Password"></label>
+                <input asp-for="Password" autocomplete="current-password" />
+                <span asp-validation-for="Password" class="validation"></span>
+
+                <button type="submit">Đăng nhập</button>
+            </form>
+        </section>
+    </main>
+</body>
+</html>
