@@ -1,8 +1,29 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@{
+    ViewData["Title"] = "OrderQR Restaurant";
+    var area = Context.Request.Query["area"].ToString();
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="py-5">
+    <p class="text-uppercase fw-bold text-danger small">OrderQR Restaurant</p>
+    <h1 class="display-4 fw-bold">Nền MVC dùng chung đã sẵn sàng.</h1>
+    <p class="lead">Module người 1 đã cung cấp database, đăng nhập phân quyền, quản trị thực đơn và bàn QR.</p>
+
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <div class="alert alert-success">
+            Đang đăng nhập: <strong>@(User.FindFirst("fullName")?.Value ?? User.Identity.Name)</strong>
+            @if (!string.IsNullOrWhiteSpace(area) && area != "ADMIN")
+            {
+                <span> - module @area sẽ được gắn ở bước tiếp theo.</span>
+            }
+        </div>
+    }
+
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-controller="Account" asp-action="Login" class="btn btn-dark">Đăng nhập nội bộ</a>
+        @if (User.IsInRole("ADMIN"))
+        {
+            <a asp-controller="Admin" asp-action="Dashboard" class="btn btn-outline-dark">Mở Admin</a>
+        }
+    </div>
 </div>
