@@ -11,4 +11,10 @@ public class MenuItemCardViewModel
     public decimal Price { get; set; }
 
     public string CategoryName { get; set; } = string.Empty;
+
+    public string? ImageUrl { get; set; }
+
+    public bool IsAvailable { get; set; } = true;
+
+    public bool IsBestSeller { get; set; }
 }

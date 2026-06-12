@@ -1,0 +1,70 @@
+@model DuAnWeb.Models.ViewModels.Customer.OrderHistoryViewModel
+
+@{
+    ViewData["Title"] = "Lich su order";
+}
+
+<link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+
+<section class="customer-page">
+    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-4">
+        <div>
+            <p class="text-uppercase text-muted small mb-1">Customer Order</p>
+            <h1 class="h3 mb-1">Lich su order - @Model.TableName</h1>
+            <p class="text-muted mb-0">Session: <code>@Model.SessionId</code></p>
+        </div>
+        <div class="align-self-md-end">
+            <div class="d-flex gap-2">
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@Model.QrToken">
+                    Tiep tuc goi mon
+                </a>
+                <a class="btn btn-outline-secondary btn-sm" asp-controller="Customer" asp-action="Bill" asp-route-sessionId="@Model.SessionId">
+                    Xem bill
+                </a>
+            </div>
+        </div>
+    </div>
+
+    @if (Model.Orders.Count == 0)
+    {
+        <div class="alert alert-info">Chua co order nao trong session nay.</div>
+    }
+    else
+    {
+        <div class="order-list">
+            @foreach (var order in Model.Orders)
+            {
+                <article class="card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between gap-3">
+                            <h2 class="h5 mb-1">Order #@order.OrderId</h2>
+                            <span class="text-muted">@order.CreatedAt.ToString("HH:mm dd/MM/yyyy")</span>
+                        </div>
+                        <table class="table table-sm align-middle mt-3">
+                            <thead>
+                                <tr>
+                                    <th>Mon</th>
+                                    <th class="text-end">SL</th>
+                                    <th class="text-end">Gia</th>
+                                    <th class="text-end">Tam tinh</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in order.Items)
+                                {
+                                    <tr>
+                                        <td>@item.ItemName</td>
+                                        <td class="text-end">@item.Quantity</td>
+                                        <td class="text-end">@item.UnitPrice.ToString("N0") d</td>
+                                        <td class="text-end">@item.LineTotal.ToString("N0") d</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <div class="text-end fw-semibold">Tong order: @order.Total.ToString("N0") d</div>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>

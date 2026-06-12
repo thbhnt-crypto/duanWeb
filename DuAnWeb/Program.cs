@@ -1,7 +1,11 @@
+using DuAnWeb.Services;
+using DuAnWeb.Services.Interfaces;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<ICustomerOrderService, CustomerOrderService>();
 
 var app = builder.Build();
 

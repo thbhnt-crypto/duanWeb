@@ -8,5 +8,9 @@ public class CustomerHomeViewModel
 
     public string QrToken { get; set; } = string.Empty;
 
+    public int SessionId { get; set; }
+
+    public List<string> Categories { get; set; } = new();
+
     public List<MenuItemCardViewModel> MenuItems { get; set; } = new();
 }

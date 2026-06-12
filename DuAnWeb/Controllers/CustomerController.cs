@@ -1,64 +1,99 @@
 using DuAnWeb.Models.ViewModels.Customer;
+using DuAnWeb.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace DuAnWeb.Controllers;
 
 public class CustomerController : Controller
 {
-    private static readonly IReadOnlyDictionary<string, CustomerTableSeed> TablesByQrToken =
-        new Dictionary<string, CustomerTableSeed>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["ban-01"] = new(1, "Ban 01"),
-            ["table-01"] = new(1, "Ban 01")
-        };
+    private readonly ICustomerOrderService _customerOrderService;
 
-    private static readonly List<MenuItemCardViewModel> MenuItems =
-    [
-        new()
-        {
-            Id = 1,
-            Name = "Com chien hai san",
-            Description = "Com chien voi tom, muc va rau cu.",
-            Price = 65000,
-            CategoryName = "Mon chinh"
-        },
-        new()
-        {
-            Id = 2,
-            Name = "Pho bo",
-            Description = "Pho bo nong voi nuoc dung dam vi.",
-            Price = 55000,
-            CategoryName = "Mon chinh"
-        },
-        new()
-        {
-            Id = 3,
-            Name = "Tra dao",
-            Description = "Tra dao mat, dung kem lat dao tuoi.",
-            Price = 30000,
-            CategoryName = "Do uong"
-        }
-    ];
+    public CustomerController(ICustomerOrderService customerOrderService)
+    {
+        _customerOrderService = customerOrderService;
+    }
 
     [HttpGet]
     public IActionResult Index(string? qrToken)
     {
-        if (string.IsNullOrWhiteSpace(qrToken) ||
-            !TablesByQrToken.TryGetValue(qrToken.Trim(), out var table))
+        var model = _customerOrderService.OpenCustomerMenu(qrToken);
+
+        if (model is null)
         {
             return View("InvalidQr");
         }
 
-        var model = new CustomerHomeViewModel
+        return View(model);
+    }
+
+    [HttpPost]
+    public IActionResult PlaceOrder([FromBody] PlaceOrderViewModel request)
+    {
+        if (request is null)
         {
-            TableId = table.Id,
-            TableName = table.Name,
-            QrToken = qrToken.Trim(),
-            MenuItems = MenuItems
-        };
+            return BadRequest(new { success = false, message = "Du lieu dat mon khong hop le." });
+        }
+
+        var result = _customerOrderService.PlaceOrder(request);
+
+        if (!result.Success)
+        {
+            return BadRequest(new { success = false, result.Message });
+        }
+
+        return Json(new
+        {
+            success = true,
+            result.Message,
+            sessionId = result.SessionId,
+            orderId = result.OrderId,
+            total = result.Total,
+            historyUrl = Url.Action(nameof(OrderHistory), new { sessionId = result.SessionId }),
+            billUrl = Url.Action(nameof(Bill), new { sessionId = result.SessionId })
+        });
+    }
+
+    [HttpGet]
+    public IActionResult OrderHistory(int sessionId)
+    {
+        var model = _customerOrderService.GetOrderHistory(sessionId);
+
+        if (model is null)
+        {
+            return View("InvalidQr");
+        }
 
         return View(model);
     }
 
-    private sealed record CustomerTableSeed(int Id, string Name);
+    [HttpGet]
+    public IActionResult Bill(int sessionId)
+    {
+        var model = _customerOrderService.GetBill(sessionId);
+
+        if (model is null)
+        {
+            return View("InvalidQr");
+        }
+
+        return View(model);
+    }
+
+    [HttpPost]
+    public IActionResult RequestPayment(int sessionId)
+    {
+        var result = _customerOrderService.RequestPayment(sessionId);
+
+        if (!result.Success)
+        {
+            return BadRequest(new { success = false, result.Message });
+        }
+
+        return Json(new
+        {
+            success = true,
+            result.Message,
+            requestedAt = result.RequestedAt?.ToString("HH:mm dd/MM/yyyy")
+        });
+    }
 }
