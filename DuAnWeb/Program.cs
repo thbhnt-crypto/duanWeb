@@ -38,6 +38,10 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 builder.Services.AddScoped<IMenuService, MenuService>();
 builder.Services.AddScoped<ITableService, TableService>();
 builder.Services.AddScoped<IQrService, QrService>();
+builder.Services.AddScoped<IKdsService, KdsService>();
+builder.Services.AddScoped<ICashierService, CashierService>();
+builder.Services.AddScoped<IPaymentService, PaymentService>();
+builder.Services.AddScoped<IFeedbackService, FeedbackService>();
 
 var app = builder.Build();
 

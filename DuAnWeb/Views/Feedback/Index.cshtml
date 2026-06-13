@@ -1,0 +1,52 @@
+@model DuAnWeb.Models.ViewModels.Feedback.FeedbackFormViewModel
+
+@{
+    ViewData["Title"] = "Feedback";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/feedback.css" asp-append-version="true" />
+}
+
+<section class="feedback-page">
+    <form asp-controller="Feedback" asp-action="Submit" method="post" class="feedback-form">
+        <input type="hidden" asp-for="Token" />
+        <input type="hidden" asp-for="BillId" />
+        <input type="hidden" asp-for="BillCode" />
+        <input type="hidden" asp-for="TableName" />
+
+        <p class="feedback-eyebrow">Cam on quy khach</p>
+        <h1>Danh gia trai nghiem</h1>
+        <p class="feedback-subtitle">@Model.TableName | Bill @Model.BillCode</p>
+
+        <div asp-validation-summary="ModelOnly" class="feedback-error"></div>
+
+        <label>
+            Ten khach hang
+            <input asp-for="CustomerName" maxlength="100" />
+        </label>
+        <label>
+            So dien thoai
+            <input asp-for="CustomerPhone" maxlength="20" />
+        </label>
+        <label>
+            Danh gia
+            <select asp-for="Rating">
+                <option value="5">5 - Rat hai long</option>
+                <option value="4">4 - Hai long</option>
+                <option value="3">3 - Tam on</option>
+                <option value="2">2 - Chua tot</option>
+                <option value="1">1 - Can cai thien</option>
+            </select>
+        </label>
+        <label>
+            Gop y
+            <textarea asp-for="Comment" maxlength="1000" required></textarea>
+        </label>
+        <button type="submit">Gui feedback</button>
+    </form>
+</section>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

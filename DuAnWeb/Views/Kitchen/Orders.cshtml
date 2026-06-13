@@ -1,0 +1,106 @@
+@model DuAnWeb.Models.ViewModels.Kitchen.KitchenOrdersPageViewModel
+
+@{
+    ViewData["Title"] = "Kitchen Orders";
+    Layout = "_InternalLayout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/kitchen.css" asp-append-version="true" />
+}
+
+<section class="kds-page">
+    <header class="kds-header">
+        <div>
+            <p class="kds-eyebrow">Kitchen Display System</p>
+            <h1>Bep dang xu ly order</h1>
+            <p class="kds-subtitle">Theo doi cac order dang chuan bi trong bep.</p>
+        </div>
+        <div class="kds-stats" aria-label="Thong ke bep">
+            <div>
+                <strong>@Model.ActiveOrderCount</strong>
+                <span>Order dang xu ly</span>
+            </div>
+            <div>
+                <strong>@Model.PreparingItemCount</strong>
+                <span>Mon dang chuan bi</span>
+            </div>
+            <div>
+                <strong>@Model.DoneItemCount</strong>
+                <span>Mon da xong</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="kds-toolbar">
+        <span>Cap nhat luc @Model.UpdatedAt.ToString("HH:mm")</span>
+        <a class="kds-refresh" asp-controller="Kitchen" asp-action="Orders">Tai lai</a>
+    </div>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="kds-alert success">@success</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="kds-alert error">@error</div>
+    }
+
+    @if (Model.Orders.Count == 0)
+    {
+        <div class="kds-empty">
+            <h2>Chua co order dang chuan bi</h2>
+            <p>Khi khach dat mon va order duoc ghi vao DB, danh sach se hien o day.</p>
+        </div>
+    }
+    else
+    {
+        <div class="kds-board">
+            @foreach (var order in Model.Orders)
+            {
+                <article class="kds-card">
+                    <header class="kds-card-header">
+                        <div>
+                            <h2>@order.TableName</h2>
+                            <p>@order.TableCode | Order #@order.OrderNo | Session @order.SessionCode</p>
+                        </div>
+                        <span class="kds-wait">@order.WaitingMinutes phut</span>
+                    </header>
+
+                    <div class="kds-items">
+                        @foreach (var item in order.Items)
+                        {
+                            var isDone = string.Equals(item.PrepStatus, "DONE", StringComparison.OrdinalIgnoreCase);
+                            <div class="kds-item @(isDone ? "is-done" : "")">
+                                <span class="kds-status-dot" aria-hidden="true"></span>
+                                <div class="kds-item-body">
+                                    <strong>@item.Quantity x @item.ItemName</strong>
+                                    @if (!string.IsNullOrWhiteSpace(item.Note))
+                                    {
+                                        <small>@item.Note</small>
+                                    }
+                                </div>
+                                @if (isDone)
+                                {
+                                    <span class="kds-status">@item.PrepStatus</span>
+                                }
+                                else
+                                {
+                                    <form asp-controller="Kitchen" asp-action="MarkItemDone" method="post" class="kds-done-form">
+                                        <input type="hidden" name="orderItemId" value="@item.OrderItemId" />
+                                        <button type="submit" class="kds-done-button">DONE</button>
+                                    </form>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <footer class="kds-card-footer">
+                        <span>@order.PreparingCount mon dang chuan bi</span>
+                        <span>@order.DoneCount mon da xong</span>
+                    </footer>
+                </article>
+            }
+        </div>
+    }
+</section>

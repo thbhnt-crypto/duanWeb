@@ -1,0 +1,84 @@
+using System.Security.Claims;
+using DuAnWeb.Exceptions;
+using DuAnWeb.Models.ViewModels.Cashier;
+using DuAnWeb.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace DuAnWeb.Controllers;
+
+[Authorize(Policy = "CashierOnly")]
+public class CashierController(ICashierService cashierService, IPaymentService paymentService) : Controller
+{
+    [HttpGet]
+    public async Task<IActionResult> Tables(CancellationToken cancellationToken)
+    {
+        var model = await cashierService.GetTablesAsync(cancellationToken);
+        return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Bill(long sessionId, CancellationToken cancellationToken)
+    {
+        var model = await cashierService.GetBillBySessionAsync(sessionId, cancellationToken);
+
+        if (model == null)
+        {
+            TempData["Error"] = "Khong tim thay bill/session dang phuc vu.";
+            return RedirectToAction(nameof(Tables));
+        }
+
+        return View(model);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> BillByTable(int id, CancellationToken cancellationToken)
+    {
+        var model = await cashierService.GetBillByTableAsync(id, cancellationToken);
+
+        if (model == null)
+        {
+            TempData["Error"] = "Ban nay chua co session dang phuc vu.";
+            return RedirectToAction(nameof(Tables));
+        }
+
+        return RedirectToAction(nameof(Bill), new { sessionId = model.SessionId });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Pay(PaymentConfirmViewModel request, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Du lieu thanh toan khong hop le.";
+            return RedirectToAction(nameof(Bill), new { sessionId = request.SessionId });
+        }
+
+        try
+        {
+            var cashierUserId = long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsed) ? parsed : 0;
+            var result = await paymentService.ConfirmCashPaymentAsync(request, cashierUserId, cancellationToken);
+            return RedirectToAction(nameof(PaymentSuccess), new { billId = result.BillId });
+        }
+        catch (Exception ex) when (ex is PaymentBlockedException or KeyNotFoundException or InvalidOperationException)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Bill), new { sessionId = request.SessionId });
+        }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> PaymentSuccess(long billId, CancellationToken cancellationToken)
+    {
+        var model = await paymentService.GetPaymentSuccessAsync(billId, cancellationToken);
+
+        if (model == null)
+        {
+            TempData["Error"] = "Khong tim thay bill da thanh toan.";
+            return RedirectToAction(nameof(Tables));
+        }
+
+        return View(model);
+    }
+}

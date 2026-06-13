@@ -1,0 +1,91 @@
+@model DuAnWeb.Models.ViewModels.Cashier.CashierTablesPageViewModel
+
+@{
+    ViewData["Title"] = "Cashier Tables";
+    Layout = "_InternalLayout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/cashier.css" asp-append-version="true" />
+}
+
+<section class="cashier-page">
+    <header class="cashier-header">
+        <div>
+            <p class="cashier-eyebrow">Cashier Console</p>
+            <h1>Danh sach ban</h1>
+            <p>Theo doi ban dang phuc vu va bill can thanh toan.</p>
+        </div>
+        <div class="cashier-stats">
+            <div>
+                <strong>@Model.ServingCount</strong>
+                <span>Ban dang phuc vu</span>
+            </div>
+            <div>
+                <strong>@Model.PaymentRequestedCount</strong>
+                <span>Yeu cau thanh toan</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="cashier-toolbar">
+        <span>Cap nhat luc @Model.UpdatedAt.ToString("HH:mm")</span>
+        <a asp-controller="Cashier" asp-action="Tables">Tai lai</a>
+    </div>
+
+    @if (TempData["Success"] is string success)
+    {
+        <div class="cashier-alert success">@success</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="cashier-alert error">@error</div>
+    }
+
+    <div class="cashier-grid">
+        @foreach (var table in Model.Tables)
+        {
+            var hasSession = table.SessionId.HasValue;
+            <article class="table-card @(hasSession ? "is-serving" : "is-empty")">
+                <header>
+                    <div>
+                        <h2>@table.TableName</h2>
+                        <p>@table.TableCode</p>
+                    </div>
+                    <span>@table.Status</span>
+                </header>
+
+                @if (hasSession)
+                {
+                    <dl>
+                        <div>
+                            <dt>Session</dt>
+                            <dd>@table.SessionCode</dd>
+                        </div>
+                        <div>
+                            <dt>Order</dt>
+                            <dd>@table.OrderCount</dd>
+                        </div>
+                        <div>
+                            <dt>Dang chuan bi</dt>
+                            <dd>@table.PreparingItemCount</dd>
+                        </div>
+                        <div>
+                            <dt>Da xong</dt>
+                            <dd>@table.DoneItemCount</dd>
+                        </div>
+                        <div>
+                            <dt>Tong tien</dt>
+                            <dd>@table.TotalAmount.ToString("N0") d</dd>
+                        </div>
+                    </dl>
+                    <a class="cashier-primary" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId">Xem bill</a>
+                }
+                else
+                {
+                    <p class="table-empty">Chua co session dang phuc vu.</p>
+                }
+            </article>
+        }
+    </div>
+</section>

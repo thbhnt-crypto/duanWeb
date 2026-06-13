@@ -1,0 +1,41 @@
+@model DuAnWeb.Models.ViewModels.Cashier.PaymentSuccessViewModel
+
+@{
+    ViewData["Title"] = "Payment Success";
+    Layout = "_InternalLayout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/cashier.css" asp-append-version="true" />
+}
+
+<section class="cashier-page">
+    <article class="success-panel">
+        <p class="cashier-eyebrow">Payment Complete</p>
+        <h1>Da thanh toan</h1>
+        <dl>
+            <div>
+                <dt>Bill</dt>
+                <dd>@Model.BillCode</dd>
+            </div>
+            <div>
+                <dt>Ban</dt>
+                <dd>@Model.TableName</dd>
+            </div>
+            <div>
+                <dt>Tong tien</dt>
+                <dd>@Model.FinalAmount.ToString("N0") d</dd>
+            </div>
+            <div>
+                <dt>Luc</dt>
+                <dd>@Model.PaidAt.ToString("HH:mm dd/MM/yyyy")</dd>
+            </div>
+        </dl>
+
+        @if (Model.FeedbackToken.HasValue)
+        {
+            <a class="cashier-secondary" asp-controller="Feedback" asp-action="Index" asp-route-token="@Model.FeedbackToken">Mo feedback cho khach</a>
+        }
+        <a class="cashier-primary" asp-controller="Cashier" asp-action="Tables">Ve danh sach ban</a>
+    </article>
+</section>

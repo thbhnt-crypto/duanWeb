@@ -1,0 +1,98 @@
+@model DuAnWeb.Models.ViewModels.Cashier.BillDetailViewModel
+
+@{
+    ViewData["Title"] = "Cashier Bill";
+    Layout = "_InternalLayout";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/cashier.css" asp-append-version="true" />
+}
+
+<section class="cashier-page">
+    <header class="cashier-header">
+        <div>
+            <p class="cashier-eyebrow">Bill Detail</p>
+            <h1>@Model.TableName</h1>
+            <p>Session @Model.SessionCode | @Model.PaymentStatus</p>
+        </div>
+        <a class="cashier-secondary" asp-controller="Cashier" asp-action="Tables">Quay lai danh sach ban</a>
+    </header>
+
+    @if (TempData["Error"] is string error)
+    {
+        <div class="cashier-alert error">@error</div>
+    }
+
+    <div class="bill-layout">
+        <article class="bill-panel">
+            <table class="bill-table">
+                <thead>
+                    <tr>
+                        <th>Mon</th>
+                        <th>Trang thai</th>
+                        <th class="text-end">SL</th>
+                        <th class="text-end">Gia</th>
+                        <th class="text-end">Tien</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Lines)
+                    {
+                        <tr>
+                            <td>
+                                <strong>@item.ItemName</strong>
+                                <small>Order #@item.OrderNo</small>
+                            </td>
+                            <td>@item.PrepStatus</td>
+                            <td class="text-end">@item.Quantity</td>
+                            <td class="text-end">@item.UnitPrice.ToString("N0") d</td>
+                            <td class="text-end">@item.LineTotal.ToString("N0") d</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </article>
+
+        <aside class="payment-panel">
+            <h2>Thanh toan</h2>
+            <dl>
+                <div>
+                    <dt>Tam tinh</dt>
+                    <dd>@Model.SubtotalAmount.ToString("N0") d</dd>
+                </div>
+                <div>
+                    <dt>Phi dich vu</dt>
+                    <dd>@Model.ServiceFeeAmount.ToString("N0") d</dd>
+                </div>
+                <div>
+                    <dt>Thue</dt>
+                    <dd>@Model.TaxAmount.ToString("N0") d</dd>
+                </div>
+                <div class="total">
+                    <dt>Tong cong</dt>
+                    <dd>@Model.FinalAmount.ToString("N0") d</dd>
+                </div>
+            </dl>
+
+            @if (!Model.CanPay)
+            {
+                <div class="cashier-alert error">@Model.BlockReason</div>
+            }
+
+            <form asp-controller="Cashier" asp-action="Pay" method="post" class="payment-form">
+                <input type="hidden" name="SessionId" value="@Model.SessionId" />
+                <input type="hidden" name="PaymentMethod" value="CASH" />
+                <label>
+                    Ma giao dich/ghi chu ngan
+                    <input type="text" name="TransactionRef" maxlength="100" />
+                </label>
+                <label>
+                    Ghi chu
+                    <textarea name="Note" maxlength="255"></textarea>
+                </label>
+                <button type="submit" class="cashier-primary" @(Model.CanPay ? "" : "disabled")>Xac nhan tien mat</button>
+            </form>
+        </aside>
+    </div>
+</section>

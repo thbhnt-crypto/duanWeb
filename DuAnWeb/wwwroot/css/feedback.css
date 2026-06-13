@@ -1,0 +1,80 @@
+.feedback-page {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 2rem 1rem;
+    background: #f6f3ee;
+    color: #24140f;
+}
+
+.feedback-form,
+.feedback-thanks {
+    width: min(100%, 38rem);
+    border: 1px solid #ead8c8;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .9);
+    box-shadow: 0 18px 40px rgba(52, 37, 26, .1);
+    padding: clamp(1.25rem, 3vw, 2rem);
+}
+
+.feedback-eyebrow {
+    margin: 0 0 .35rem;
+    color: #9f1239;
+    font-size: .78rem;
+    font-weight: 900;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.feedback-form h1,
+.feedback-thanks h1 {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1;
+    font-weight: 900;
+}
+
+.feedback-subtitle,
+.feedback-thanks p {
+    color: #705a4a;
+}
+
+.feedback-form label {
+    display: grid;
+    gap: .35rem;
+    margin-top: 1rem;
+    color: #705a4a;
+    font-weight: 800;
+}
+
+.feedback-form input,
+.feedback-form select,
+.feedback-form textarea {
+    width: 100%;
+    border: 1px solid #d9c3b1;
+    border-radius: 6px;
+    padding: .75rem .85rem;
+    color: #24140f;
+}
+
+.feedback-form textarea {
+    min-height: 8rem;
+    resize: vertical;
+}
+
+.feedback-form button {
+    width: 100%;
+    margin-top: 1.25rem;
+    border: 0;
+    border-radius: 6px;
+    background: #9f1239;
+    color: #fff;
+    padding: .8rem 1rem;
+    font-weight: 900;
+}
+
+.feedback-error {
+    margin-top: 1rem;
+    color: #b91c1c;
+    font-weight: 800;
+}
