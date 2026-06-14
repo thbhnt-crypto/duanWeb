@@ -29,7 +29,7 @@
                     {
                         <form asp-controller="Account" asp-action="Logout" method="post" class="d-flex align-items-center gap-2">
                             <span class="small text-muted">@(User.FindFirst("fullName")?.Value ?? User.Identity.Name)</span>
-                            <button type="submit" class="btn btn-outline-secondary btn-sm">Dang xuat</button>
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Đăng xuất</button>
                         </form>
                     }
                 </div>

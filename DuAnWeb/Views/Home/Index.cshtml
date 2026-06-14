@@ -1,29 +1,27 @@
 @{
     ViewData["Title"] = "OrderQR Restaurant";
-    var area = Context.Request.Query["area"].ToString();
 }
 
-<div class="py-5">
+<section class="py-5">
     <p class="text-uppercase fw-bold text-danger small">OrderQR Restaurant</p>
-    <h1 class="display-4 fw-bold">Nền MVC dùng chung đã sẵn sàng.</h1>
-    <p class="lead">Module người 1 đã cung cấp database, đăng nhập phân quyền, quản trị thực đơn và bàn QR.</p>
+    <h1 class="display-5 fw-bold">Hệ thống gọi món QR, bếp và thu ngân.</h1>
+    <p class="lead">Dự án MVC đã gộp nền tảng quản trị, khách hàng gọi món, Kitchen Display System, thu ngân và feedback sau thanh toán.</p>
 
     @if (User.Identity?.IsAuthenticated == true)
     {
         <div class="alert alert-success">
             Đang đăng nhập: <strong>@(User.FindFirst("fullName")?.Value ?? User.Identity.Name)</strong>
-            @if (!string.IsNullOrWhiteSpace(area) && area != "ADMIN")
-            {
-                <span> - module @area sẽ được gắn ở bước tiếp theo.</span>
-            }
         </div>
     }
 
     <div class="d-flex gap-2 flex-wrap">
         <a asp-controller="Account" asp-action="Login" class="btn btn-dark">Đăng nhập nội bộ</a>
+        <a asp-controller="Customer" asp-action="Index" asp-route-qrToken="00000000-0000-0000-0000-000000000001" class="btn btn-danger">Mở QR Bàn 01</a>
+        <a asp-controller="Kitchen" asp-action="Orders" class="btn btn-outline-dark">Kitchen</a>
+        <a asp-controller="Cashier" asp-action="Tables" class="btn btn-outline-dark">Cashier</a>
         @if (User.IsInRole("ADMIN"))
         {
-            <a asp-controller="Admin" asp-action="Dashboard" class="btn btn-outline-dark">Mở Admin</a>
+            <a asp-controller="Admin" asp-action="Dashboard" class="btn btn-outline-dark">Admin</a>
         }
     </div>
-</div>
+</section>

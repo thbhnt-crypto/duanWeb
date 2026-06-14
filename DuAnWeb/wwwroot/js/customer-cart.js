@@ -15,9 +15,16 @@
     const orderLinks = document.getElementById("orderLinks");
     const orderHistoryLink = document.getElementById("orderHistoryLink");
     const orderBillLink = document.getElementById("orderBillLink");
+    const selectionToast = document.createElement("div");
+    let toastTimer;
+
+    selectionToast.className = "selection-toast";
+    selectionToast.setAttribute("role", "status");
+    selectionToast.setAttribute("aria-live", "polite");
+    document.body.appendChild(selectionToast);
 
     function money(value) {
-        return `${formatter.format(value)} d`;
+        return `${formatter.format(value)} đ`;
     }
 
     function renderCart() {
@@ -25,8 +32,9 @@
 
         if (items.length === 0) {
             cartItems.className = "cart-items text-muted";
-            cartItems.textContent = "Chua co mon nao.";
+            cartItems.textContent = "Chưa có món nào.";
             cartTotal.textContent = money(0);
+            syncMenuSelection();
             return;
         }
 
@@ -47,6 +55,52 @@
 
         const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
         cartTotal.textContent = money(total);
+        restartAnimation(cartTotal, "is-updating");
+        syncMenuSelection();
+    }
+
+    function restartAnimation(element, className) {
+        element.classList.remove(className);
+        void element.offsetWidth;
+        element.classList.add(className);
+    }
+
+    function syncMenuSelection() {
+        document.querySelectorAll("[data-menu-card]").forEach(card => {
+            const button = card.querySelector("[data-add-to-cart]");
+            const badge = card.querySelector("[data-item-quantity]");
+            if (!(button instanceof HTMLButtonElement) || !(badge instanceof HTMLElement)) {
+                return;
+            }
+
+            const item = cart.get(Number(button.dataset.id));
+            const quantity = item?.quantity || 0;
+            card.classList.toggle("is-selected", quantity > 0);
+            button.setAttribute("aria-pressed", quantity > 0 ? "true" : "false");
+            badge.hidden = quantity === 0;
+            badge.textContent = String(quantity);
+        });
+    }
+
+    function showSelectionFeedback(button, item) {
+        const card = button.closest("[data-menu-card]");
+        if (card) {
+            restartAnimation(card, "is-adding");
+        }
+
+        button.classList.add("is-confirmed");
+        button.textContent = "✓";
+        window.setTimeout(() => {
+            button.classList.remove("is-confirmed");
+            button.textContent = "+";
+        }, 550);
+
+        selectionToast.textContent = `${item.name} · ${item.quantity} món`;
+        selectionToast.classList.add("is-visible");
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => {
+            selectionToast.classList.remove("is-visible");
+        }, 1400);
     }
 
     function setMessage(text, isError) {
@@ -77,8 +131,9 @@
 
             current.quantity += 1;
             cart.set(id, current);
-            setMessage(`${current.name} da them vao gio.`, false);
+            setMessage(`${current.name} đã thêm vào giỏ.`, false);
             renderCart();
+            showSelectionFeedback(button, current);
         });
     });
 
@@ -118,12 +173,12 @@
         }));
 
         if (items.length === 0) {
-            setMessage("Gio hang dang trong.", true);
+            setMessage("Giỏ hàng đang trống.", true);
             return;
         }
 
         placeOrderButton.disabled = true;
-        setMessage("Dang dat mon...", false);
+        setMessage("Đang đặt món...", false);
 
         try {
             const response = await fetch(root.dataset.placeOrderUrl, {
@@ -143,13 +198,13 @@
             const result = await response.json();
 
             if (!response.ok || !result.success) {
-                setMessage(result.message || "Dat mon that bai.", true);
+                setMessage(result.message || "Đặt món thất bại.", true);
                 return;
             }
 
             cart.clear();
             renderCart();
-            setMessage(`${result.message} Order #${result.orderId}. Tong: ${money(result.total)}.`, false);
+            setMessage(`${result.message} Order #${result.orderId}. Tổng: ${money(result.total)}.`, false);
 
             if (orderLinks && orderHistoryLink && orderBillLink) {
                 orderHistoryLink.href = result.historyUrl;
@@ -157,7 +212,7 @@
                 orderLinks.hidden = false;
             }
         } catch {
-            setMessage("Khong gui duoc order. Kiem tra server va thu lai.", true);
+            setMessage("Không gửi được order. Kiểm tra server và thử lại.", true);
         } finally {
             placeOrderButton.disabled = false;
         }

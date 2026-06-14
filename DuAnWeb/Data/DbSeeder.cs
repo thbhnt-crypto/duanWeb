@@ -29,7 +29,8 @@ public static class DbSeeder
 
         foreach (var roleDataItem in roleData)
         {
-            if (!await db.Roles.AnyAsync(x => x.RoleCode == roleDataItem.Code))
+            var role = await db.Roles.SingleOrDefaultAsync(x => x.RoleCode == roleDataItem.Code);
+            if (role == null)
             {
                 db.Roles.Add(new Role
                 {
@@ -37,7 +38,10 @@ public static class DbSeeder
                     RoleCode = roleDataItem.Code,
                     RoleName = roleDataItem.Name
                 });
+                continue;
             }
+
+            role.RoleName = roleDataItem.Name;
         }
 
         await db.SaveChangesAsync();
@@ -68,6 +72,12 @@ public static class DbSeeder
                 db.Users.Add(user);
                 await db.SaveChangesAsync();
             }
+            else
+            {
+                user.FullName = item.FullName;
+                user.RoleId = role.RoleId;
+                user.IsActive = true;
+            }
 
             if (!await db.UserRoles.AnyAsync(x => x.UserId == user.UserId && x.RoleId == role.RoleId))
             {
@@ -83,20 +93,25 @@ public static class DbSeeder
         for (var number = 1; number <= 20; number++)
         {
             var code = $"T{number:D2}";
-            if (await db.RestaurantTables.AnyAsync(x => x.TableCode == code))
+            var table = await db.RestaurantTables.SingleOrDefaultAsync(x => x.TableCode == code);
+            if (table == null)
             {
+                db.RestaurantTables.Add(new RestaurantTable
+                {
+                    TableCode = code,
+                    TableName = $"Bàn {number:D2}",
+                    Capacity = 4,
+                    Status = TableStatus.EMPTY,
+                    IsActive = true,
+                    QrToken = new Guid($"00000000-0000-0000-0000-{number:D12}")
+                });
                 continue;
             }
 
-            db.RestaurantTables.Add(new RestaurantTable
-            {
-                TableCode = code,
-                TableName = $"Bàn {number:D2}",
-                Capacity = 4,
-                Status = TableStatus.EMPTY,
-                IsActive = true,
-                QrToken = new Guid($"00000000-0000-0000-0000-{number:D12}")
-            });
+            table.TableName = $"Bàn {number:D2}";
+            table.Capacity ??= 4;
+            table.IsActive = true;
+            table.QrToken = new Guid($"00000000-0000-0000-0000-{number:D12}");
         }
 
         await db.SaveChangesAsync();
@@ -104,31 +119,129 @@ public static class DbSeeder
 
     private static async Task SeedMenuAsync(ApplicationDbContext db)
     {
-        if (await db.MenuCategories.AnyAsync(x => !x.IsDeleted))
-        {
-            return;
-        }
-
-        var categories = new[]
-        {
-            new MenuCategory { CategoryName = "Món khai vị", DisplayOrder = 1 },
-            new MenuCategory { CategoryName = "Món chính", DisplayOrder = 2 },
-            new MenuCategory { CategoryName = "Lẩu", DisplayOrder = 3 },
-            new MenuCategory { CategoryName = "Đồ uống", DisplayOrder = 4 }
-        };
-        db.MenuCategories.AddRange(categories);
+        var now = DateTime.Now;
+        var hotpot = await EnsureCategoryAsync(db, "Lẩu", 1, now);
+        var grill = await EnsureCategoryAsync(db, "Món nướng", 2, now);
+        var drinks = await EnsureCategoryAsync(db, "Đồ uống", 3, now);
+        var desserts = await EnsureCategoryAsync(db, "Tráng miệng", 4, now);
         await db.SaveChangesAsync();
 
-        db.MenuItems.AddRange(
-            new MenuItem { CategoryId = categories[0].CategoryId, ItemName = "Salad rau củ", Description = "Rau xanh và sốt mè rang.", Price = 45000 },
-            new MenuItem { CategoryId = categories[0].CategoryId, ItemName = "Khoai tây chiên", Description = "Khoai giòn dùng kèm tương cà.", Price = 39000 },
-            new MenuItem { CategoryId = categories[1].CategoryId, ItemName = "Cơm bò lúc lắc", Description = "Bò áp chảo, cơm và rau củ.", Price = 89000 },
-            new MenuItem { CategoryId = categories[1].CategoryId, ItemName = "Gà nướng sốt tiêu", Description = "Gà nướng mềm, sốt tiêu đen.", Price = 99000 },
-            new MenuItem { CategoryId = categories[2].CategoryId, ItemName = "Lẩu Thái hải sản", Description = "Nước lẩu chua cay cho 2-3 người.", Price = 269000 },
-            new MenuItem { CategoryId = categories[2].CategoryId, ItemName = "Lẩu bò nấm", Description = "Bò, nấm và rau theo mùa.", Price = 289000 },
-            new MenuItem { CategoryId = categories[3].CategoryId, ItemName = "Trà đào", Description = "Trà đào cam sả.", Price = 35000 },
-            new MenuItem { CategoryId = categories[3].CategoryId, ItemName = "Nước suối", Description = "Chai 500ml.", Price = 15000 });
+        var menuItems = new[]
+        {
+            (Category: hotpot, Name: "Lẩu Thái Chopper hải sản", Price: 269000m, Description: "Nước lẩu chua cay, tôm mực và rau ăn kèm cho 2-3 người.", Image: "/images/menu/lau-thai-hai-san.jpg"),
+            (Category: hotpot, Name: "Lẩu bò Mỹ nhúng nấm", Price: 289000m, Description: "Bò Mỹ thái lát, nấm kim châm và nước dùng thanh ngọt.", Image: "/images/menu/lau-bo-my-nam.jpg"),
+            (Category: hotpot, Name: "Lẩu kim chi hải sản", Price: 279000m, Description: "Vị kim chi cay nhẹ, hải sản tươi và topping đậm đà.", Image: "/images/menu/lau-kim-chi-hai-san.jpg"),
+            (Category: hotpot, Name: "Lẩu gà lá é Đà Lạt", Price: 249000m, Description: "Gà mềm, nước dùng thơm lá é, cay nhẹ và ấm vị.", Image: "/images/menu/lau-ga-la-e.jpg"),
+            (Category: grill, Name: "Ba chỉ bò Mỹ sốt tiêu đen", Price: 89000m, Description: "Ba chỉ bò Mỹ thái lát, sốt tiêu đen thơm nồng.", Image: "/images/menu/ba-chi-bo-sot-tieu-den.jpg"),
+            (Category: grill, Name: "Dẻ sườn bò nướng sốt Chopper", Price: 119000m, Description: "Dẻ sườn bò mềm, tẩm sốt đặc trưng của quán.", Image: "/images/menu/de-suon-bo-nuong.jpg"),
+            (Category: grill, Name: "Gà đùi rút xương teriyaki", Price: 69000m, Description: "Đùi gà rút xương mềm mọng, sốt teriyaki ngọt thơm.", Image: "/images/menu/ga-dui-teriyaki.jpg"),
+            (Category: grill, Name: "Tôm sú nướng bơ tỏi", Price: 129000m, Description: "Tôm sú chắc thịt, thơm bơ tỏi khi nướng.", Image: "/images/menu/tom-su-nuong-bo-toi.jpg"),
+            (Category: grill, Name: "Hàu nướng phô mai", Price: 99000m, Description: "Hàu béo phủ phô mai nướng nóng hổi.", Image: "/images/menu/hau-nuong-pho-mai.jpg"),
+            (Category: drinks, Name: "Trà đào cam sả", Price: 29000m, Description: "Trà đào thơm, cam sả thanh mát.", Image: "/images/menu/tra-dao-cam-sa.jpg"),
+            (Category: drinks, Name: "Trà chanh mật ong", Price: 25000m, Description: "Trà chanh nhẹ vị, thêm mật ong dịu ngọt.", Image: "/images/menu/tra-chanh-mat-ong.jpg"),
+            (Category: drinks, Name: "Nước cam tươi", Price: 35000m, Description: "Cam tươi vắt, vị chua ngọt tự nhiên.", Image: "/images/menu/nuoc-cam-tuoi.jpg"),
+            (Category: drinks, Name: "Nước suối mát lạnh", Price: 12000m, Description: "Nước suối đóng chai dùng kèm đồ nướng.", Image: "/images/menu/nuoc-suoi.jpg"),
+            (Category: desserts, Name: "Chè khúc bạch hạnh nhân", Price: 35000m, Description: "Khúc bạch mềm, hạnh nhân thơm và nước chè mát.", Image: "/images/menu/che-khuc-bach.jpg"),
+            (Category: desserts, Name: "Bánh flan caramel", Price: 25000m, Description: "Flan mềm mịn, caramel thơm nhẹ.", Image: "/images/menu/banh-flan-caramel.jpg"),
+            (Category: desserts, Name: "Trái cây theo mùa", Price: 39000m, Description: "Đĩa trái cây tươi theo mùa, nhẹ bụng sau bữa ăn.", Image: "/images/menu/trai-cay-theo-mua.jpg")
+        };
+
+        foreach (var item in menuItems)
+        {
+            await EnsureMenuItemAsync(db, item.Category.CategoryId, item.Name, item.Description, item.Price, item.Image, now);
+        }
+
+        var activeCategoryNames = new[] { "Lẩu", "Món nướng", "Đồ uống", "Tráng miệng" }
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var seededItemNames = menuItems
+            .Select(item => item.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var category in await db.MenuCategories.ToListAsync())
+        {
+            if (!activeCategoryNames.Contains(category.CategoryName) && category.IsActive)
+            {
+                category.IsActive = false;
+                category.UpdatedAt = now;
+            }
+        }
+
+        foreach (var item in await db.MenuItems.ToListAsync())
+        {
+            if (!seededItemNames.Contains(item.ItemName) && item.IsActive)
+            {
+                item.IsActive = false;
+                item.IsAvailable = false;
+                item.UpdatedAt = now;
+            }
+        }
 
         await db.SaveChangesAsync();
     }
+
+    private static async Task<MenuCategory> EnsureCategoryAsync(
+        ApplicationDbContext db,
+        string categoryName,
+        int displayOrder,
+        DateTime now)
+    {
+        var category = await db.MenuCategories.SingleOrDefaultAsync(x => x.CategoryName == categoryName);
+        if (category == null)
+        {
+            category = new MenuCategory
+            {
+                CategoryName = categoryName,
+                DisplayOrder = displayOrder,
+                IsActive = true,
+                CreatedAt = now
+            };
+            db.MenuCategories.Add(category);
+            return category;
+        }
+
+        category.DisplayOrder = displayOrder;
+        category.IsActive = true;
+        category.IsDeleted = false;
+        category.DeletedAt = null;
+        category.UpdatedAt = now;
+        return category;
+    }
+
+    private static async Task EnsureMenuItemAsync(
+        ApplicationDbContext db,
+        int categoryId,
+        string itemName,
+        string description,
+        decimal price,
+        string imageUrl,
+        DateTime now)
+    {
+        var item = await db.MenuItems.SingleOrDefaultAsync(x => x.ItemName == itemName);
+        if (item == null)
+        {
+            db.MenuItems.Add(new MenuItem
+            {
+                CategoryId = categoryId,
+                ItemName = itemName,
+                Description = description,
+                Price = price,
+                ImageUrl = imageUrl,
+                IsActive = true,
+                IsAvailable = true,
+                CreatedAt = now
+            });
+            return;
+        }
+
+        item.CategoryId = categoryId;
+        item.Description = description;
+        item.Price = price;
+        item.ImageUrl = imageUrl;
+        item.IsActive = true;
+        item.IsAvailable = true;
+        item.IsDeleted = false;
+        item.DeletedAt = null;
+        item.UpdatedAt = now;
+    }
+
 }

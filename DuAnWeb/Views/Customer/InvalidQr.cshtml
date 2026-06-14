@@ -1,17 +1,22 @@
 @{
-    ViewData["Title"] = "QR khong hop le";
+    ViewData["Title"] = "QR không hợp lệ";
+    ViewData["CustomerTableName"] = "QR không hợp lệ";
+    Layout = "_CustomerLayout";
 }
 
-<section class="py-5">
-    <div class="mx-auto" style="max-width: 560px;">
-        <h1 class="h3">QR khong hop le</h1>
-        <p class="text-muted">
-            Khong tim thay ban tu QR token nay. De test quy trinh hien tai, hay mo:
-        </p>
-        <p>
-            <a asp-controller="Customer" asp-action="Index" asp-route-qrToken="ban-01">
-                /Customer?qrToken=ban-01
+<section class="customer-page">
+    <div class="customer-card">
+        <p class="eyebrow">ORDERQR</p>
+        <h2>QR không hợp lệ</h2>
+        <p>Không tìm thấy bàn từ QR token này. Để test nhanh, mở một trong các QR mẫu bên dưới.</p>
+
+        <div class="order-actions">
+            <a class="btn-primary" asp-controller="Customer" asp-action="Index" asp-route-qrToken="00000000-0000-0000-0000-000000000001">
+                Mở Bàn 01
             </a>
-        </p>
+            <a class="btn-secondary" asp-controller="Customer" asp-action="Index" asp-route-qrToken="00000000-0000-0000-0000-000000000002">
+                Mở Bàn 02
+            </a>
+        </div>
     </div>
 </section>

@@ -22,7 +22,7 @@ public class CustomerLegacyApiController : ControllerBase
 
         if (menu is null)
         {
-            return NotFound(ApiResponse.Fail("QR token khong hop le."));
+            return NotFound(ApiResponse.Fail("QR token không hợp lệ."));
         }
 
         return Ok(ApiResponse.Ok(new
@@ -69,7 +69,7 @@ public class CustomerLegacyApiController : ControllerBase
 
         if (menu is null)
         {
-            return BadRequest(ApiResponse.Fail("QR token khong hop le."));
+            return BadRequest(ApiResponse.Fail("QR token không hợp lệ."));
         }
 
         return Ok(ApiResponse.Ok(new
@@ -117,7 +117,7 @@ public class CustomerLegacyApiController : ControllerBase
 
         if (session is null)
         {
-            return BadRequest(ApiResponse.Fail("QR token khong hop le."));
+            return BadRequest(ApiResponse.Fail("QR token không hợp lệ."));
         }
 
         var result = _customerOrderService.RequestPayment(session.SessionId);
@@ -148,7 +148,7 @@ public class CustomerLegacyApiController : ControllerBase
 
         if (session is null)
         {
-            return NotFound(ApiResponse.Fail("Khong tim thay du lieu ban."));
+            return NotFound(ApiResponse.Fail("Không tìm thấy dữ liệu bàn."));
         }
 
         var history = _customerOrderService.GetOrderHistory(session.SessionId);
@@ -169,14 +169,14 @@ public class CustomerLegacyApiController : ControllerBase
 
         if (!resolvedSessionId.HasValue)
         {
-            return NotFound(ApiResponse.Fail("Khong tim thay du lieu ban."));
+            return NotFound(ApiResponse.Fail("Không tìm thấy dữ liệu bàn."));
         }
 
         var bill = _customerOrderService.GetBill(resolvedSessionId.Value);
 
         if (bill is null)
         {
-            return NotFound(ApiResponse.Fail("Khong tim thay bill."));
+            return NotFound(ApiResponse.Fail("Không tìm thấy bill."));
         }
 
         var money = BillingCalculator.Calculate(bill.Total);

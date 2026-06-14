@@ -148,14 +148,14 @@ public class CashierService(ApplicationDbContext db) : ICashierService
     {
         if (lineCount == 0)
         {
-            return "Bill chua co mon.";
+            return "Bill chưa có món.";
         }
 
         if (preparingCount > 0)
         {
-            return "Con mon dang chuan bi, chua the thanh toan.";
+            return "Còn món đang chuẩn bị, chưa thể thanh toán.";
         }
 
-        return isPaid ? "Bill da thanh toan." : null;
+        return isPaid ? "Bill đã thanh toán." : null;
     }
 }

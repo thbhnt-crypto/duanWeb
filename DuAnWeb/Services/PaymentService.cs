@@ -25,7 +25,7 @@ public class PaymentService(ApplicationDbContext db) : IPaymentService
 
         if (session == null)
         {
-            throw new KeyNotFoundException("Khong tim thay session dang phuc vu.");
+            throw new KeyNotFoundException("Không tìm thấy session đang phục vụ.");
         }
 
         var items = session.Orders
@@ -35,17 +35,17 @@ public class PaymentService(ApplicationDbContext db) : IPaymentService
 
         if (items.Count == 0)
         {
-            throw new PaymentBlockedException("Bill chua co mon.");
+            throw new PaymentBlockedException("Bill chưa có món.");
         }
 
         if (items.Any(x => x.PrepStatus == PrepStatus.PREPARING))
         {
-            throw new PaymentBlockedException("Con mon dang chuan bi, chua the thanh toan.");
+            throw new PaymentBlockedException("Còn món đang chuẩn bị, chưa thể thanh toán.");
         }
 
         if (session.Bill?.PaymentStatus == PaymentStatus.PAID || session.Bill?.Payment != null)
         {
-            throw new PaymentBlockedException("Bill da thanh toan, khong the thanh toan lai.");
+            throw new PaymentBlockedException("Bill đã thanh toán, không thể thanh toán lại.");
         }
 
         var now = DateTime.Now;

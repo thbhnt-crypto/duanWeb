@@ -1,7 +1,7 @@
 @model DuAnWeb.Models.ViewModels.Cashier.BillDetailViewModel
 
 @{
-    ViewData["Title"] = "Cashier Bill";
+    ViewData["Title"] = "Bill thu ngân";
     Layout = "_InternalLayout";
 }
 
@@ -16,7 +16,7 @@
             <h1>@Model.TableName</h1>
             <p>Session @Model.SessionCode | @Model.PaymentStatus</p>
         </div>
-        <a class="cashier-secondary" asp-controller="Cashier" asp-action="Tables">Quay lai danh sach ban</a>
+        <a class="cashier-secondary" asp-controller="Cashier" asp-action="Tables">Quay lại danh sách bàn</a>
     </header>
 
     @if (TempData["Error"] is string error)
@@ -29,11 +29,11 @@
             <table class="bill-table">
                 <thead>
                     <tr>
-                        <th>Mon</th>
-                        <th>Trang thai</th>
+                        <th>Món</th>
+                        <th>Trạng thái</th>
                         <th class="text-end">SL</th>
-                        <th class="text-end">Gia</th>
-                        <th class="text-end">Tien</th>
+                        <th class="text-end">Giá</th>
+                        <th class="text-end">Tiền</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -46,8 +46,8 @@
                             </td>
                             <td>@item.PrepStatus</td>
                             <td class="text-end">@item.Quantity</td>
-                            <td class="text-end">@item.UnitPrice.ToString("N0") d</td>
-                            <td class="text-end">@item.LineTotal.ToString("N0") d</td>
+                            <td class="text-end">@item.UnitPrice.ToString("N0") đ</td>
+                            <td class="text-end">@item.LineTotal.ToString("N0") đ</td>
                         </tr>
                     }
                 </tbody>
@@ -55,23 +55,23 @@
         </article>
 
         <aside class="payment-panel">
-            <h2>Thanh toan</h2>
+            <h2>Thanh toán</h2>
             <dl>
                 <div>
-                    <dt>Tam tinh</dt>
-                    <dd>@Model.SubtotalAmount.ToString("N0") d</dd>
+                    <dt>Tạm tính</dt>
+                    <dd>@Model.SubtotalAmount.ToString("N0") đ</dd>
                 </div>
                 <div>
-                    <dt>Phi dich vu</dt>
-                    <dd>@Model.ServiceFeeAmount.ToString("N0") d</dd>
+                    <dt>Phí dịch vụ</dt>
+                    <dd>@Model.ServiceFeeAmount.ToString("N0") đ</dd>
                 </div>
                 <div>
-                    <dt>Thue</dt>
-                    <dd>@Model.TaxAmount.ToString("N0") d</dd>
+                    <dt>Thuế</dt>
+                    <dd>@Model.TaxAmount.ToString("N0") đ</dd>
                 </div>
                 <div class="total">
-                    <dt>Tong cong</dt>
-                    <dd>@Model.FinalAmount.ToString("N0") d</dd>
+                    <dt>Tổng cộng</dt>
+                    <dd>@Model.FinalAmount.ToString("N0") đ</dd>
                 </div>
             </dl>
 
@@ -84,14 +84,14 @@
                 <input type="hidden" name="SessionId" value="@Model.SessionId" />
                 <input type="hidden" name="PaymentMethod" value="CASH" />
                 <label>
-                    Ma giao dich/ghi chu ngan
+                    Mã giao dịch/ghi chú ngắn
                     <input type="text" name="TransactionRef" maxlength="100" />
                 </label>
                 <label>
-                    Ghi chu
+                    Ghi chú
                     <textarea name="Note" maxlength="255"></textarea>
                 </label>
-                <button type="submit" class="cashier-primary" @(Model.CanPay ? "" : "disabled")>Xac nhan tien mat</button>
+                <button type="submit" class="cashier-primary" @(Model.CanPay ? "" : "disabled")>Xác nhận tiền mặt</button>
             </form>
         </aside>
     </div>

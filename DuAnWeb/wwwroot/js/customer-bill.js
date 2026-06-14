@@ -13,7 +13,7 @@
 
     button.addEventListener("click", async () => {
         button.disabled = true;
-        status.textContent = "Dang gui yeu cau thanh toan...";
+        status.textContent = "Đang gửi yêu cầu thanh toán...";
         status.className = "small text-muted";
 
         try {
@@ -23,7 +23,7 @@
             const result = await response.json();
 
             if (!response.ok || !result.success) {
-                status.textContent = result.message || "Gui yeu cau thanh toan that bai.";
+                status.textContent = result.message || "Gửi yêu cầu thanh toán thất bại.";
                 status.className = "small text-danger";
                 button.disabled = false;
                 return;
@@ -32,7 +32,7 @@
             status.textContent = `${result.message} ${result.requestedAt}`;
             status.className = "small text-success";
         } catch {
-            status.textContent = "Khong gui duoc yeu cau thanh toan.";
+            status.textContent = "Không gửi được yêu cầu thanh toán.";
             status.className = "small text-danger";
             button.disabled = false;
         }

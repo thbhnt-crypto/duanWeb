@@ -13,7 +13,7 @@ public class FeedbackService(ApplicationDbContext db) : IFeedbackService
     {
         var bill = await FindBillByTokenAsync(token, cancellationToken);
 
-        if (bill == null || !IsFeedbackOpen(bill))
+        if (bill == null || !IsFeedbackOpen(bill) || bill.CustomerFeedbacks.Any())
         {
             return null;
         }
@@ -35,12 +35,12 @@ public class FeedbackService(ApplicationDbContext db) : IFeedbackService
 
         if (bill == null || !IsFeedbackOpen(bill))
         {
-            throw new InvalidOperationException("Link feedback khong hop le hoac da het han.");
+            throw new InvalidOperationException("Link feedback không hợp lệ hoặc đã hết hạn.");
         }
 
         if (bill.CustomerFeedbacks.Any())
         {
-            throw new InvalidOperationException("Bill nay da gui feedback.");
+            throw new InvalidOperationException("Bill này đã gửi feedback.");
         }
 
         db.CustomerFeedbacks.Add(new CustomerFeedback

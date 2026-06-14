@@ -31,7 +31,7 @@ public class CustomerController : Controller
     {
         if (request is null)
         {
-            return BadRequest(new { success = false, message = "Du lieu dat mon khong hop le." });
+            return BadRequest(new { success = false, message = "Dữ liệu đặt món không hợp lệ." });
         }
 
         var result = _customerOrderService.PlaceOrder(request);

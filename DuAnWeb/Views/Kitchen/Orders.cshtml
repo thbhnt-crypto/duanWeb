@@ -1,7 +1,7 @@
 @model DuAnWeb.Models.ViewModels.Kitchen.KitchenOrdersPageViewModel
 
 @{
-    ViewData["Title"] = "Kitchen Orders";
+    ViewData["Title"] = "Đơn bếp";
     Layout = "_InternalLayout";
 }
 
@@ -9,32 +9,32 @@
     <link rel="stylesheet" href="~/css/kitchen.css" asp-append-version="true" />
 }
 
-<section class="kds-page">
+<section class="kds-page" data-auto-refresh-seconds="10">
     <header class="kds-header">
         <div>
             <p class="kds-eyebrow">Kitchen Display System</p>
-            <h1>Bep dang xu ly order</h1>
-            <p class="kds-subtitle">Theo doi cac order dang chuan bi trong bep.</p>
+            <h1>Bếp đang xử lý order</h1>
+            <p class="kds-subtitle">Theo dõi các order đang chuẩn bị trong bếp.</p>
         </div>
-        <div class="kds-stats" aria-label="Thong ke bep">
+        <div class="kds-stats" aria-label="Thống kê bếp">
             <div>
                 <strong>@Model.ActiveOrderCount</strong>
-                <span>Order dang xu ly</span>
+                <span>Order đang xử lý</span>
             </div>
             <div>
                 <strong>@Model.PreparingItemCount</strong>
-                <span>Mon dang chuan bi</span>
+                <span>Món đang chuẩn bị</span>
             </div>
             <div>
                 <strong>@Model.DoneItemCount</strong>
-                <span>Mon da xong</span>
+                <span>Món đã xong</span>
             </div>
         </div>
     </header>
 
     <div class="kds-toolbar">
-        <span>Cap nhat luc @Model.UpdatedAt.ToString("HH:mm")</span>
-        <a class="kds-refresh" asp-controller="Kitchen" asp-action="Orders">Tai lai</a>
+        <span>Cập nhật lúc @Model.UpdatedAt.ToString("HH:mm")</span>
+        <a class="kds-refresh" asp-controller="Kitchen" asp-action="Orders">Tải lại</a>
     </div>
 
     @if (TempData["Success"] is string success)
@@ -49,8 +49,8 @@
     @if (Model.Orders.Count == 0)
     {
         <div class="kds-empty">
-            <h2>Chua co order dang chuan bi</h2>
-            <p>Khi khach dat mon va order duoc ghi vao DB, danh sach se hien o day.</p>
+            <h2>Chưa có order đang chuẩn bị</h2>
+            <p>Khi khách đặt món và order được ghi vào DB, danh sách sẽ hiện ở đây.</p>
         </div>
     }
     else
@@ -64,7 +64,7 @@
                             <h2>@order.TableName</h2>
                             <p>@order.TableCode | Order #@order.OrderNo | Session @order.SessionCode</p>
                         </div>
-                        <span class="kds-wait">@order.WaitingMinutes phut</span>
+                        <span class="kds-wait">@order.WaitingMinutes phút</span>
                     </header>
 
                     <div class="kds-items">
@@ -96,11 +96,15 @@
                     </div>
 
                     <footer class="kds-card-footer">
-                        <span>@order.PreparingCount mon dang chuan bi</span>
-                        <span>@order.DoneCount mon da xong</span>
+                        <span>@order.PreparingCount món đang chuẩn bị</span>
+                        <span>@order.DoneCount món đã xong</span>
                     </footer>
                 </article>
             }
         </div>
     }
 </section>
+
+@section Scripts {
+    <script src="~/js/internal-auto-refresh.js" asp-append-version="true"></script>
+}

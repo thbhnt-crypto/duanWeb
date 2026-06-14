@@ -62,7 +62,7 @@ public class KdsService(ApplicationDbContext db) : IKdsService
 
         if (item == null)
         {
-            throw new KeyNotFoundException("Khong tim thay mon can cap nhat.");
+            throw new KeyNotFoundException("Không tìm thấy món cần cập nhật.");
         }
 
         if (item.PrepStatus == PrepStatus.DONE)
@@ -72,7 +72,7 @@ public class KdsService(ApplicationDbContext db) : IKdsService
 
         if (item.PrepStatus == PrepStatus.CANCELLED)
         {
-            throw new InvalidOperationException("Mon da huy nen khong the danh dau DONE.");
+            throw new InvalidOperationException("Món đã hủy nên không thể đánh dấu DONE.");
         }
 
         item.PrepStatus = PrepStatus.DONE;

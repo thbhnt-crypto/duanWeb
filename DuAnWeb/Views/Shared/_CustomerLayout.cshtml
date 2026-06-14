@@ -1,0 +1,58 @@
+@{
+    var tableName = ViewData["CustomerTableName"]?.ToString() ?? "Bàn --";
+    var qrToken = ViewData["CustomerQrToken"]?.ToString();
+    var sessionId = ViewData["CustomerSessionId"]?.ToString();
+    var hasSession = !string.IsNullOrWhiteSpace(sessionId);
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>@ViewData["Title"] - OrderQR</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+<body class="customer-body">
+    <div class="app-container">
+        <header class="customer-header">
+            <div>
+                <h1>Nhà hàng CHOPPER</h1>
+                <div class="table-info">@tableName</div>
+            </div>
+            <a class="customer-header-link" asp-controller="Home" asp-action="Index">OrderQR</a>
+        </header>
+
+        <main>
+            @RenderBody()
+        </main>
+
+        @if (hasSession)
+        {
+            <nav class="bottom-nav" aria-label="Điều hướng khách hàng">
+                <a class="nav-item" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@qrToken">
+                    <span class="nav-icon">Menu</span>
+                    <span>Thực đơn</span>
+                </a>
+                <a class="nav-item" href="#cartPanel">
+                    <span class="nav-icon">Giỏ</span>
+                    <span>Giỏ hàng</span>
+                </a>
+                <a class="nav-item" asp-controller="Customer" asp-action="OrderHistory" asp-route-sessionId="@sessionId">
+                    <span class="nav-icon">Lịch</span>
+                    <span>Lịch sử</span>
+                </a>
+                <a class="nav-item" asp-controller="Customer" asp-action="Bill" asp-route-sessionId="@sessionId">
+                    <span class="nav-icon">Bill</span>
+                    <span>Hóa đơn</span>
+                </a>
+            </nav>
+        }
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

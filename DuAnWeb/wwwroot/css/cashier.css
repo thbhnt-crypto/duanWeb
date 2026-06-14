@@ -99,9 +99,24 @@
     color: #fff;
 }
 
+.cashier-toolbar a:visited,
+.cashier-toolbar a:hover,
+.cashier-toolbar a:focus,
+.cashier-primary:visited,
+.cashier-primary:hover,
+.cashier-primary:focus {
+    color: #fff;
+}
+
 .cashier-secondary {
     border: 1px solid #b8ccd5;
     background: #fff;
+    color: #18212a;
+}
+
+.cashier-secondary:visited,
+.cashier-secondary:hover,
+.cashier-secondary:focus {
     color: #18212a;
 }
 

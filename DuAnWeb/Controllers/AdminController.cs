@@ -9,7 +9,11 @@ namespace DuAnWeb.Controllers;
 
 [Authorize(Policy = "AdminOnly")]
 [AutoValidateAntiforgeryToken]
-public class AdminController(IAdminService adminService, IQrService qrService, IWebHostEnvironment environment) : Controller
+public class AdminController(
+    IAdminService adminService,
+    IQrService qrService,
+    IWebHostEnvironment environment,
+    IConfiguration configuration) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Dashboard()
@@ -19,8 +23,8 @@ public class AdminController(IAdminService adminService, IQrService qrService, I
     public async Task<IActionResult> Menu()
         => View(new AdminMenuViewModel
         {
-            Categories = await adminService.GetCategoriesAsync(),
-            MenuItems = await adminService.GetMenuItemsAsync()
+            Categories = await adminService.GetCategoriesAsync(includeInactive: false),
+            MenuItems = await adminService.GetMenuItemsAsync(includeInactive: false)
         });
 
     [HttpPost]
@@ -71,18 +75,26 @@ public class AdminController(IAdminService adminService, IQrService qrService, I
     [HttpGet]
     public async Task<IActionResult> Tables()
     {
-        var baseUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
+        var baseUrl = GetQrBaseUrl();
         return View(await adminService.GetTablesAsync(baseUrl));
     }
 
     [HttpGet]
     public async Task<IActionResult> TableQr(int id)
     {
-        var baseUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}";
+        var baseUrl = GetQrBaseUrl();
         var table = await adminService.GetTableAsync(id, baseUrl);
         return table == null
             ? NotFound()
             : File(qrService.GeneratePng(table.QrUrl), "image/png");
+    }
+
+    private string GetQrBaseUrl()
+    {
+        var configuredUrl = configuration["Qr:PublicBaseUrl"];
+        return string.IsNullOrWhiteSpace(configuredUrl)
+            ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}"
+            : configuredUrl.TrimEnd('/');
     }
 
     private async Task<IActionResult> RunAndReturnAsync(Func<Task> action, string successMessage)

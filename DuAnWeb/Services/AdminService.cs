@@ -31,7 +31,7 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
                 CategoryName = x.CategoryName,
                 DisplayOrder = x.DisplayOrder,
                 IsActive = x.IsActive,
-                MenuItemCount = x.MenuItems.Count(item => !item.IsDeleted)
+                MenuItemCount = x.MenuItems.Count(item => !item.IsDeleted && (includeInactive || item.IsActive))
             })
             .ToListAsync();
 
@@ -82,7 +82,7 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
 
     public async Task<IReadOnlyList<AdminMenuItemDto>> GetMenuItemsAsync(bool includeInactive = true)
         => await db.MenuItems.AsNoTracking()
-            .Where(x => !x.IsDeleted && !x.Category.IsDeleted && (includeInactive || x.IsActive))
+            .Where(x => !x.IsDeleted && !x.Category.IsDeleted && (includeInactive || (x.IsActive && x.Category.IsActive)))
             .OrderBy(x => x.Category.DisplayOrder)
             .ThenBy(x => x.ItemName)
             .Select(x => new AdminMenuItemDto

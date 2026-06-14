@@ -11,6 +11,12 @@ namespace DuAnWeb.Controllers;
 public class CashierController(ICashierService cashierService, IPaymentService paymentService) : Controller
 {
     [HttpGet]
+    public IActionResult Index()
+    {
+        return RedirectToAction(nameof(Tables));
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Tables(CancellationToken cancellationToken)
     {
         var model = await cashierService.GetTablesAsync(cancellationToken);
@@ -24,7 +30,7 @@ public class CashierController(ICashierService cashierService, IPaymentService p
 
         if (model == null)
         {
-            TempData["Error"] = "Khong tim thay bill/session dang phuc vu.";
+            TempData["Error"] = "Không tìm thấy bill/session đang phục vụ.";
             return RedirectToAction(nameof(Tables));
         }
 
@@ -38,7 +44,7 @@ public class CashierController(ICashierService cashierService, IPaymentService p
 
         if (model == null)
         {
-            TempData["Error"] = "Ban nay chua co session dang phuc vu.";
+            TempData["Error"] = "Bàn này chưa có session đang phục vụ.";
             return RedirectToAction(nameof(Tables));
         }
 
@@ -51,7 +57,7 @@ public class CashierController(ICashierService cashierService, IPaymentService p
     {
         if (!ModelState.IsValid)
         {
-            TempData["Error"] = "Du lieu thanh toan khong hop le.";
+            TempData["Error"] = "Dữ liệu thanh toán không hợp lệ.";
             return RedirectToAction(nameof(Bill), new { sessionId = request.SessionId });
         }
 
@@ -75,7 +81,7 @@ public class CashierController(ICashierService cashierService, IPaymentService p
 
         if (model == null)
         {
-            TempData["Error"] = "Khong tim thay bill da thanh toan.";
+            TempData["Error"] = "Không tìm thấy bill đã thanh toán.";
             return RedirectToAction(nameof(Tables));
         }
 

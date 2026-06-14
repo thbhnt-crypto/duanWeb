@@ -1,7 +1,7 @@
 @model DuAnWeb.Models.ViewModels.Cashier.PaymentSuccessViewModel
 
 @{
-    ViewData["Title"] = "Payment Success";
+    ViewData["Title"] = "Thanh toán thành công";
     Layout = "_InternalLayout";
 }
 
@@ -12,30 +12,30 @@
 <section class="cashier-page">
     <article class="success-panel">
         <p class="cashier-eyebrow">Payment Complete</p>
-        <h1>Da thanh toan</h1>
+        <h1>Đã thanh toán</h1>
         <dl>
             <div>
                 <dt>Bill</dt>
                 <dd>@Model.BillCode</dd>
             </div>
             <div>
-                <dt>Ban</dt>
+                <dt>Bàn</dt>
                 <dd>@Model.TableName</dd>
             </div>
             <div>
-                <dt>Tong tien</dt>
-                <dd>@Model.FinalAmount.ToString("N0") d</dd>
+                <dt>Tổng tiền</dt>
+                <dd>@Model.FinalAmount.ToString("N0") đ</dd>
             </div>
             <div>
-                <dt>Luc</dt>
+                <dt>Lúc</dt>
                 <dd>@Model.PaidAt.ToString("HH:mm dd/MM/yyyy")</dd>
             </div>
         </dl>
 
         @if (Model.FeedbackToken.HasValue)
         {
-            <a class="cashier-secondary" asp-controller="Feedback" asp-action="Index" asp-route-token="@Model.FeedbackToken">Mo feedback cho khach</a>
+            <a class="cashier-secondary" asp-controller="Feedback" asp-action="Index" asp-route-token="@Model.FeedbackToken">Mở feedback cho khách</a>
         }
-        <a class="cashier-primary" asp-controller="Cashier" asp-action="Tables">Ve danh sach ban</a>
+        <a class="cashier-primary" asp-controller="Cashier" asp-action="Tables">Về danh sách bàn</a>
     </article>
 </section>

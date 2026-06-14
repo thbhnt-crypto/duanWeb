@@ -23,7 +23,7 @@ public class AccountController(IAuthService authService) : Controller
         return View(new LoginViewModel
         {
             ReturnUrl = returnUrl,
-            Area = NormalizeArea(area)
+            Area = NormalizeArea(ResolveArea(area, returnUrl))
         });
     }
 
@@ -92,9 +92,32 @@ public class AccountController(IAuthService authService) : Controller
     public IActionResult AccessDenied() => View();
 
     private IActionResult RedirectByArea(string? area)
-        => NormalizeArea(area) == "ADMIN"
-            ? RedirectToAction("Dashboard", "Admin")
-            : RedirectToAction("Index", "Home", new { area = NormalizeArea(area) });
+    {
+        return NormalizeArea(area) switch
+        {
+            "CASHIER" => RedirectToAction("Tables", "Cashier"),
+            "KITCHEN" => RedirectToAction("Orders", "Kitchen"),
+            _ => RedirectToAction("Dashboard", "Admin")
+        };
+    }
+
+    private static string ResolveArea(string? area, string? returnUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            if (returnUrl.StartsWith("/Kitchen", StringComparison.OrdinalIgnoreCase))
+            {
+                return "KITCHEN";
+            }
+
+            if (returnUrl.StartsWith("/Cashier", StringComparison.OrdinalIgnoreCase))
+            {
+                return "CASHIER";
+            }
+        }
+
+        return area ?? "ADMIN";
+    }
 
     private static string NormalizeArea(string? area)
         => area?.Trim().ToUpperInvariant() switch

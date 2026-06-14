@@ -9,6 +9,12 @@ namespace DuAnWeb.Controllers;
 public class KitchenController(IKdsService kdsService) : Controller
 {
     [HttpGet]
+    public IActionResult Index()
+    {
+        return RedirectToAction(nameof(Orders));
+    }
+
+    [HttpGet]
     public async Task<IActionResult> Orders(CancellationToken cancellationToken)
     {
         var model = await kdsService.GetActiveOrdersAsync(cancellationToken);
@@ -23,7 +29,7 @@ public class KitchenController(IKdsService kdsService) : Controller
         {
             var userId = long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsed) ? parsed : (long?)null;
             await kdsService.MarkItemDoneAsync(orderItemId, userId, cancellationToken);
-            TempData["Success"] = "Da cap nhat mon sang DONE.";
+            TempData["Success"] = "Đã cập nhật món sang DONE.";
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
         {

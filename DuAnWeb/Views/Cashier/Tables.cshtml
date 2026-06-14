@@ -1,7 +1,7 @@
 @model DuAnWeb.Models.ViewModels.Cashier.CashierTablesPageViewModel
 
 @{
-    ViewData["Title"] = "Cashier Tables";
+    ViewData["Title"] = "Bàn thu ngân";
     Layout = "_InternalLayout";
 }
 
@@ -9,28 +9,28 @@
     <link rel="stylesheet" href="~/css/cashier.css" asp-append-version="true" />
 }
 
-<section class="cashier-page">
+<section class="cashier-page" data-auto-refresh-seconds="10">
     <header class="cashier-header">
         <div>
             <p class="cashier-eyebrow">Cashier Console</p>
-            <h1>Danh sach ban</h1>
-            <p>Theo doi ban dang phuc vu va bill can thanh toan.</p>
+            <h1>Danh sách bàn</h1>
+            <p>Theo dõi bàn đang phục vụ và bill cần thanh toán.</p>
         </div>
         <div class="cashier-stats">
             <div>
                 <strong>@Model.ServingCount</strong>
-                <span>Ban dang phuc vu</span>
+                <span>Bàn đang phục vụ</span>
             </div>
             <div>
                 <strong>@Model.PaymentRequestedCount</strong>
-                <span>Yeu cau thanh toan</span>
+                <span>Yêu cầu thanh toán</span>
             </div>
         </div>
     </header>
 
     <div class="cashier-toolbar">
-        <span>Cap nhat luc @Model.UpdatedAt.ToString("HH:mm")</span>
-        <a asp-controller="Cashier" asp-action="Tables">Tai lai</a>
+        <span>Cập nhật lúc @Model.UpdatedAt.ToString("HH:mm")</span>
+        <a asp-controller="Cashier" asp-action="Tables">Tải lại</a>
     </div>
 
     @if (TempData["Success"] is string success)
@@ -67,25 +67,29 @@
                             <dd>@table.OrderCount</dd>
                         </div>
                         <div>
-                            <dt>Dang chuan bi</dt>
+                            <dt>Đang chuẩn bị</dt>
                             <dd>@table.PreparingItemCount</dd>
                         </div>
                         <div>
-                            <dt>Da xong</dt>
+                            <dt>Đã xong</dt>
                             <dd>@table.DoneItemCount</dd>
                         </div>
                         <div>
-                            <dt>Tong tien</dt>
-                            <dd>@table.TotalAmount.ToString("N0") d</dd>
+                            <dt>Tổng tiền</dt>
+                            <dd>@table.TotalAmount.ToString("N0") đ</dd>
                         </div>
                     </dl>
                     <a class="cashier-primary" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId">Xem bill</a>
                 }
                 else
                 {
-                    <p class="table-empty">Chua co session dang phuc vu.</p>
+                    <p class="table-empty">Chưa có session đang phục vụ.</p>
                 }
             </article>
         }
     </div>
 </section>
+
+@section Scripts {
+    <script src="~/js/internal-auto-refresh.js" asp-append-version="true"></script>
+}

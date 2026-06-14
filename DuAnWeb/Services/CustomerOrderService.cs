@@ -1,143 +1,84 @@
+using DuAnWeb.Data;
+using DuAnWeb.Models.Entities;
+using DuAnWeb.Models.Enums;
 using DuAnWeb.Models.ViewModels.Customer;
 using DuAnWeb.Services.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace DuAnWeb.Services;
 
-public class CustomerOrderService : ICustomerOrderService
+public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderService
 {
-    private readonly object _storeLock = new();
-    private int _nextSessionId = 1000;
-    private int _nextOrderId = 5000;
-    private readonly Dictionary<int, CustomerSessionSeed> _sessionsById = new();
-
-    private readonly IReadOnlyDictionary<string, CustomerTableSeed> _tablesByQrToken =
-        new Dictionary<string, CustomerTableSeed>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["ban-01"] = new(1, "Ban 01"),
-            ["table-01"] = new(1, "Ban 01"),
-            ["ban-02"] = new(2, "Ban 02")
-        };
-
-    private readonly List<MenuItemCardViewModel> _menuItems =
-    [
-        new()
-        {
-            Id = 1,
-            Name = "Com chien hai san",
-            Description = "Com chien voi tom, muc va rau cu.",
-            Price = 65000,
-            CategoryName = "Mon chinh"
-        },
-        new()
-        {
-            Id = 2,
-            Name = "Pho bo",
-            Description = "Pho bo nong voi nuoc dung dam vi.",
-            Price = 55000,
-            CategoryName = "Mon chinh"
-        },
-        new()
-        {
-            Id = 3,
-            Name = "Tra dao",
-            Description = "Tra dao mat, dung kem lat dao tuoi.",
-            Price = 30000,
-            CategoryName = "Do uong"
-        },
-        new()
-        {
-            Id = 4,
-            Name = "Ca phe sua",
-            Description = "Ca phe sua da dam vi.",
-            Price = 28000,
-            CategoryName = "Do uong"
-        },
-        new()
-        {
-            Id = 5,
-            Name = "Goi cuon",
-            Description = "Goi cuon tom thit kem nuoc cham.",
-            Price = 42000,
-            CategoryName = "Khai vi"
-        }
-    ];
-
     public CustomerHomeViewModel? OpenCustomerMenu(string? qrToken)
     {
-        var normalizedQrToken = NormalizeQrToken(qrToken);
-
-        if (normalizedQrToken is null ||
-            !_tablesByQrToken.TryGetValue(normalizedQrToken, out var table))
+        var table = FindActiveTable(qrToken);
+        if (table == null)
         {
             return null;
         }
 
-        var session = OpenSession(normalizedQrToken, table);
+        var session = GetOrCreateOpenSession(table);
+        var menuItems = GetAvailableMenuItems();
 
         return new CustomerHomeViewModel
         {
-            TableId = table.Id,
-            TableName = table.Name,
-            QrToken = normalizedQrToken,
-            SessionId = session.Id,
-            Categories = _menuItems
-                .Select(item => item.CategoryName)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(category => category)
-                .ToList(),
-            MenuItems = _menuItems
+            TableId = table.TableId,
+            TableName = table.TableName,
+            QrToken = table.QrToken.ToString(),
+            SessionId = ToIntSessionId(session.SessionId),
+            Categories = GetCategories(menuItems),
+            MenuItems = menuItems
         };
     }
 
     public CustomerHomeViewModel GetMenu()
     {
+        var menuItems = GetAvailableMenuItems();
         return new CustomerHomeViewModel
         {
-            Categories = GetCategories(),
-            MenuItems = _menuItems
+            Categories = GetCategories(menuItems),
+            MenuItems = menuItems
         };
     }
 
     public CustomerHomeViewModel? GetCurrentSession(string? qrToken)
     {
-        var normalizedQrToken = NormalizeQrToken(qrToken);
-
-        if (normalizedQrToken is null ||
-            !_tablesByQrToken.TryGetValue(normalizedQrToken, out var table))
+        var table = FindActiveTable(qrToken);
+        if (table == null)
         {
             return null;
         }
 
-        lock (_storeLock)
-        {
-            var session = _sessionsById.Values.FirstOrDefault(item =>
-                string.Equals(item.QrToken, normalizedQrToken, StringComparison.OrdinalIgnoreCase));
+        var session = GetOpenSessionQuery()
+            .AsNoTracking()
+            .FirstOrDefault(x => x.TableId == table.TableId);
 
-            return session is null
-                ? null
-                : new CustomerHomeViewModel
-                {
-                    TableId = table.Id,
-                    TableName = table.Name,
-                    QrToken = normalizedQrToken,
-                    SessionId = session.Id,
-                    Categories = GetCategories(),
-                    MenuItems = _menuItems
-                };
+        if (session == null)
+        {
+            return null;
         }
+
+        var menuItems = GetAvailableMenuItems();
+        return new CustomerHomeViewModel
+        {
+            TableId = table.TableId,
+            TableName = table.TableName,
+            QrToken = table.QrToken.ToString(),
+            SessionId = ToIntSessionId(session.SessionId),
+            Categories = GetCategories(menuItems),
+            MenuItems = menuItems
+        };
     }
 
     public PlaceOrderResult PlaceOrder(PlaceOrderViewModel request)
     {
-        var normalizedQrToken = NormalizeQrToken(request.QrToken);
-
-        if (normalizedQrToken is null ||
-            !_tablesByQrToken.TryGetValue(normalizedQrToken, out var table))
+        var table = FindActiveTable(request.QrToken);
+        if (table == null)
         {
             return new PlaceOrderResult
             {
                 Success = false,
-                Message = "QR khong hop le."
+                Message = "QR không hợp lệ."
             };
         }
 
@@ -156,235 +97,352 @@ public class CustomerOrderService : ICustomerOrderService
             return new PlaceOrderResult
             {
                 Success = false,
-                Message = "Gio hang dang trong."
+                Message = "Giỏ hàng đang trống."
             };
         }
 
-        lock (_storeLock)
+        var session = GetOpenSessionForOrder(table, request.SessionId) ?? GetOrCreateOpenSession(table);
+        var requestedIds = validItems.Select(item => (long)item.MenuItemId).ToArray();
+        var menuItems = db.MenuItems
+            .Include(item => item.Category)
+            .Where(item => requestedIds.Contains(item.ItemId))
+            .Where(item => item.IsActive && item.IsAvailable && !item.IsDeleted)
+            .ToDictionary(item => item.ItemId);
+
+        var lines = validItems
+            .Select(item => new
+            {
+                Cart = item,
+                MenuItem = menuItems.GetValueOrDefault(item.MenuItemId)
+            })
+            .Where(item => item.MenuItem != null)
+            .ToList();
+
+        if (lines.Count == 0)
         {
-            var session = GetSessionForOrder(request.SessionId, normalizedQrToken, table);
-            var lines = validItems
-                .Select(CreateOrderLine)
-                .Where(line => line is not null)
-                .Cast<OrderLineViewModel>()
-                .ToList();
-
-            if (lines.Count == 0)
-            {
-                return new PlaceOrderResult
-                {
-                    Success = false,
-                    Message = "Mon trong gio hang khong ton tai."
-                };
-            }
-
-            var order = new CustomerOrderSeed
-            {
-                Id = _nextOrderId++,
-                CreatedAt = DateTime.Now,
-                CustomerName = request.CustomerName?.Trim(),
-                PhoneNumber = request.PhoneNumber?.Trim(),
-                Items = lines
-            };
-
-            session.Orders.Add(order);
-            session.PaymentRequested = false;
-            session.RequestedAt = null;
-
             return new PlaceOrderResult
             {
-                Success = true,
-                Message = "Dat mon thanh cong.",
-                SessionId = session.Id,
-                OrderId = order.Id,
-                Total = order.Items.Sum(item => item.LineTotal)
+                Success = false,
+                Message = "Món trong giỏ hàng không tồn tại hoặc đã hết."
             };
         }
+
+        var now = DateTime.Now;
+        var nextOrderNo = session.Orders.Count == 0 ? 1 : session.Orders.Max(order => order.OrderNo) + 1;
+        var order = new Order
+        {
+            SessionId = session.SessionId,
+            OrderNo = nextOrderNo,
+            OrderedAt = now,
+            OrderSource = "CUSTOMER_WEB",
+            CreatedAt = now
+        };
+
+        foreach (var line in lines)
+        {
+            var menuItem = line.MenuItem!;
+            order.OrderItems.Add(new OrderItem
+            {
+                MenuItemId = menuItem.ItemId,
+                ItemNameSnapshot = menuItem.ItemName,
+                UnitPriceSnapshot = menuItem.Price,
+                Quantity = line.Cart.Quantity,
+                PrepStatus = PrepStatus.PREPARING,
+                CreatedAt = now
+            });
+        }
+
+        db.Orders.Add(order);
+
+        session.CustomerNameSnapshot = NormalizeOptional(request.CustomerName) ?? session.CustomerNameSnapshot;
+        session.CustomerPhoneSnapshot = NormalizeOptional(request.PhoneNumber) ?? session.CustomerPhoneSnapshot;
+        session.UpdatedAt = now;
+        session.Table.Status = TableStatus.SERVING;
+        session.Table.UpdatedAt = now;
+
+        if (session.Bill?.PaymentStatus == PaymentStatus.PAYMENT_REQUESTED)
+        {
+            session.Bill.PaymentStatus = PaymentStatus.UNPAID;
+            session.Bill.RequestedAt = null;
+            session.Bill.UpdatedAt = now;
+        }
+
+        db.SaveChanges();
+
+        return new PlaceOrderResult
+        {
+            Success = true,
+            Message = "Đặt món thành công.",
+            SessionId = ToIntSessionId(session.SessionId),
+            OrderId = ToIntSessionId(order.OrderId),
+            Total = order.OrderItems.Sum(item => item.UnitPriceSnapshot * item.Quantity)
+        };
     }
 
     public OrderHistoryViewModel? GetOrderHistory(int sessionId)
     {
-        lock (_storeLock)
-        {
-            if (!_sessionsById.TryGetValue(sessionId, out var session))
-            {
-                return null;
-            }
-
-            return new OrderHistoryViewModel
-            {
-                SessionId = session.Id,
-                TableName = session.TableName,
-                QrToken = session.QrToken,
-                Orders = session.Orders
-                    .Select(ToOrderViewModel)
-                    .OrderByDescending(order => order.CreatedAt)
-                    .ToList()
-            };
-        }
-    }
-
-    public BillViewModel? GetBill(int sessionId)
-    {
-        lock (_storeLock)
-        {
-            return _sessionsById.TryGetValue(sessionId, out var session)
-                ? ToBillViewModel(session)
-                : null;
-        }
-    }
-
-    public RequestPaymentResult RequestPayment(int sessionId)
-    {
-        lock (_storeLock)
-        {
-            if (!_sessionsById.TryGetValue(sessionId, out var session))
-            {
-                return new RequestPaymentResult
-                {
-                    Success = false,
-                    Message = "Khong tim thay session."
-                };
-            }
-
-            if (session.Orders.Count == 0)
-            {
-                return new RequestPaymentResult
-                {
-                    Success = false,
-                    Message = "Bill chua co mon de thanh toan."
-                };
-            }
-
-            session.PaymentRequested = true;
-            session.RequestedAt = DateTime.Now;
-
-            return new RequestPaymentResult
-            {
-                Success = true,
-                Message = "Da gui yeu cau thanh toan.",
-                RequestedAt = session.RequestedAt
-            };
-        }
-    }
-
-    private CustomerSessionSeed OpenSession(string qrToken, CustomerTableSeed table)
-    {
-        lock (_storeLock)
-        {
-            var session = _sessionsById.Values.FirstOrDefault(item =>
-                string.Equals(item.QrToken, qrToken, StringComparison.OrdinalIgnoreCase));
-
-            if (session is not null)
-            {
-                return session;
-            }
-
-            session = new CustomerSessionSeed
-            {
-                Id = _nextSessionId++,
-                TableId = table.Id,
-                TableName = table.Name,
-                QrToken = qrToken
-            };
-
-            _sessionsById[session.Id] = session;
-            return session;
-        }
-    }
-
-    private CustomerSessionSeed GetSessionForOrder(int sessionId, string qrToken, CustomerTableSeed table)
-    {
-        return _sessionsById.TryGetValue(sessionId, out var existingSession) &&
-            string.Equals(existingSession.QrToken, qrToken, StringComparison.OrdinalIgnoreCase)
-                ? existingSession
-                : OpenSession(qrToken, table);
-    }
-
-    private OrderLineViewModel? CreateOrderLine(CartItemViewModel cartItem)
-    {
-        var menuItem = _menuItems.FirstOrDefault(item => item.Id == cartItem.MenuItemId);
-
-        if (menuItem is null)
+        var session = GetSessionForDisplay(sessionId);
+        if (session == null)
         {
             return null;
         }
 
-        return new OrderLineViewModel
+        return new OrderHistoryViewModel
         {
-            ItemName = menuItem.Name,
-            Quantity = cartItem.Quantity,
-            UnitPrice = menuItem.Price
+            SessionId = ToIntSessionId(session.SessionId),
+            TableName = session.Table.TableName,
+            QrToken = session.Table.QrToken.ToString(),
+            Orders = session.Orders
+                .OrderByDescending(order => order.OrderedAt)
+                .Select(ToOrderViewModel)
+                .ToList()
         };
     }
 
-    private static CustomerOrderViewModel ToOrderViewModel(CustomerOrderSeed order)
+    public BillViewModel? GetBill(int sessionId)
+    {
+        var session = GetSessionForDisplay(sessionId);
+        return session == null ? null : ToBillViewModel(session);
+    }
+
+    public RequestPaymentResult RequestPayment(int sessionId)
+    {
+        var session = GetSessionForDisplay(sessionId);
+        if (session == null || session.ClosedAt != null)
+        {
+            return new RequestPaymentResult
+            {
+                Success = false,
+                Message = "Không tìm thấy session đang phục vụ."
+            };
+        }
+
+        var orderItems = session.Orders
+            .SelectMany(order => order.OrderItems)
+            .Where(item => item.PrepStatus != PrepStatus.CANCELLED)
+            .ToList();
+
+        if (orderItems.Count == 0)
+        {
+            return new RequestPaymentResult
+            {
+                Success = false,
+                Message = "Bill chưa có món để thanh toán."
+            };
+        }
+
+        var now = DateTime.Now;
+        var money = BillingCalculator.Calculate(orderItems.Sum(item => item.UnitPriceSnapshot * item.Quantity));
+        var bill = session.Bill ?? new Bill
+        {
+            SessionId = session.SessionId,
+            BillCode = CreateBillCode(session.SessionId, now),
+            CreatedAt = now
+        };
+
+        bill.SubtotalAmount = money.SubtotalAmount;
+        bill.DiscountAmount = 0;
+        bill.FinalAmount = money.FinalAmount;
+        bill.PaymentStatus = PaymentStatus.PAYMENT_REQUESTED;
+        bill.RequestedAt = now;
+        bill.UpdatedAt = now;
+
+        if (session.Bill == null)
+        {
+            db.Bills.Add(bill);
+        }
+
+        session.Table.Status = TableStatus.PAYMENT_REQUESTED;
+        session.Table.UpdatedAt = now;
+        session.UpdatedAt = now;
+
+        db.SaveChanges();
+
+        return new RequestPaymentResult
+        {
+            Success = true,
+            Message = "Đã gửi yêu cầu thanh toán.",
+            RequestedAt = now
+        };
+    }
+
+    private DiningSession GetOrCreateOpenSession(RestaurantTable table)
+    {
+        var session = GetOpenSessionQuery()
+            .FirstOrDefault(item => item.TableId == table.TableId);
+
+        if (session != null)
+        {
+            return session;
+        }
+
+        var now = DateTime.Now;
+        session = new DiningSession
+        {
+            TableId = table.TableId,
+            SessionCode = CreateSessionCode(table, now),
+            OpenedAt = now,
+            OpenedSource = "QR_CUSTOMER",
+            CreatedAt = now
+        };
+
+        table.Status = TableStatus.SERVING;
+        table.UpdatedAt = now;
+        db.DiningSessions.Add(session);
+        db.SaveChanges();
+
+        return GetOpenSessionQuery().Single(item => item.SessionId == session.SessionId);
+    }
+
+    private DiningSession? GetOpenSessionForOrder(RestaurantTable table, int sessionId)
+    {
+        var query = GetOpenSessionQuery().Where(session => session.TableId == table.TableId);
+        if (sessionId > 0)
+        {
+            return query.FirstOrDefault(session => session.SessionId == sessionId) ?? query.FirstOrDefault();
+        }
+
+        return query.FirstOrDefault();
+    }
+
+    private DiningSession? GetSessionForDisplay(int sessionId)
+    {
+        return db.DiningSessions
+            .Include(session => session.Table)
+            .Include(session => session.Bill)
+            .Include(session => session.Orders)
+                .ThenInclude(order => order.OrderItems)
+            .FirstOrDefault(session => session.SessionId == sessionId);
+    }
+
+    private IQueryable<DiningSession> GetOpenSessionQuery()
+    {
+        return db.DiningSessions
+            .Include(session => session.Table)
+            .Include(session => session.Bill)
+            .Include(session => session.Orders)
+                .ThenInclude(order => order.OrderItems)
+            .Where(session => session.ClosedAt == null);
+    }
+
+    private RestaurantTable? FindActiveTable(string? qrToken)
+    {
+        var normalizedQrToken = NormalizeQrToken(qrToken);
+        if (normalizedQrToken == null)
+        {
+            return null;
+        }
+
+        if (Guid.TryParse(normalizedQrToken, out var parsedGuid))
+        {
+            return db.RestaurantTables.SingleOrDefault(table => table.QrToken == parsedGuid && table.IsActive);
+        }
+
+        var tableCode = ResolveTableCode(normalizedQrToken);
+        return tableCode == null
+            ? null
+            : db.RestaurantTables.SingleOrDefault(table => table.TableCode == tableCode && table.IsActive);
+    }
+
+    private List<MenuItemCardViewModel> GetAvailableMenuItems()
+    {
+        return db.MenuItems
+            .AsNoTracking()
+            .Include(item => item.Category)
+            .Where(item => item.IsActive && item.IsAvailable && !item.IsDeleted)
+            .Where(item => item.Category.IsActive && !item.Category.IsDeleted)
+            .OrderBy(item => item.Category.DisplayOrder)
+            .ThenBy(item => item.ItemName)
+            .Select(item => new MenuItemCardViewModel
+            {
+                Id = ToIntSessionId(item.ItemId),
+                Name = item.ItemName,
+                Description = item.Description ?? string.Empty,
+                Price = item.Price,
+                CategoryName = item.Category.CategoryName,
+                ImageUrl = item.ImageUrl,
+                IsAvailable = item.IsAvailable
+            })
+            .ToList();
+    }
+
+    private static List<string> GetCategories(IEnumerable<MenuItemCardViewModel> menuItems)
+    {
+        return menuItems
+            .Select(item => item.CategoryName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static CustomerOrderViewModel ToOrderViewModel(Order order)
     {
         return new CustomerOrderViewModel
         {
-            OrderId = order.Id,
-            CreatedAt = order.CreatedAt,
-            Items = order.Items
+            OrderId = ToIntSessionId(order.OrderId),
+            CreatedAt = order.OrderedAt,
+            Items = order.OrderItems
+                .Where(item => item.PrepStatus != PrepStatus.CANCELLED)
+                .OrderBy(item => item.CreatedAt)
+                .Select(item => new OrderLineViewModel
+                {
+                    ItemName = item.ItemNameSnapshot,
+                    Quantity = item.Quantity,
+                    UnitPrice = item.UnitPriceSnapshot
+                })
+                .ToList()
         };
     }
 
-    private static BillViewModel ToBillViewModel(CustomerSessionSeed session)
+    private static BillViewModel ToBillViewModel(DiningSession session)
     {
         return new BillViewModel
         {
             TableId = session.TableId,
-            SessionId = session.Id,
-            TableName = session.TableName,
-            QrToken = session.QrToken,
-            PaymentRequested = session.PaymentRequested,
-            RequestedAt = session.RequestedAt,
-            Orders = session.Orders.Select(ToOrderViewModel).ToList()
+            SessionId = ToIntSessionId(session.SessionId),
+            TableName = session.Table.TableName,
+            QrToken = session.Table.QrToken.ToString(),
+            PaymentRequested = session.Bill?.PaymentStatus == PaymentStatus.PAYMENT_REQUESTED,
+            RequestedAt = session.Bill?.RequestedAt,
+            Orders = session.Orders
+                .OrderBy(order => order.OrderedAt)
+                .Select(ToOrderViewModel)
+                .ToList()
         };
     }
 
-    private List<string> GetCategories()
+    private static string? ResolveTableCode(string qrToken)
     {
-        return _menuItems
-            .Select(item => item.CategoryName)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(category => category)
-            .ToList();
+        var normalized = qrToken.Trim().ToUpperInvariant();
+        if (normalized.StartsWith("BAN-", StringComparison.OrdinalIgnoreCase) ||
+            normalized.StartsWith("TABLE-", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = normalized.Split('-', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 2 && int.TryParse(parts[1], out var number))
+            {
+                return $"T{number:D2}";
+            }
+        }
+
+        if (normalized.StartsWith('T') && int.TryParse(normalized[1..], out var tableNumber))
+        {
+            return $"T{tableNumber:D2}";
+        }
+
+        return null;
     }
 
     private static string? NormalizeQrToken(string? qrToken)
-    {
-        return string.IsNullOrWhiteSpace(qrToken) ? null : qrToken.Trim();
-    }
+        => string.IsNullOrWhiteSpace(qrToken) ? null : qrToken.Trim();
 
-    private sealed record CustomerTableSeed(int Id, string Name);
+    private static string? NormalizeOptional(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private sealed class CustomerSessionSeed
-    {
-        public int Id { get; set; }
+    private static string CreateSessionCode(RestaurantTable table, DateTime now)
+        => $"S{now:yyMMddHHmmssfff}{table.TableId:D2}";
 
-        public int TableId { get; set; }
+    private static string CreateBillCode(long sessionId, DateTime now)
+        => $"B{now:yyyyMMddHHmmss}-{sessionId}";
 
-        public string TableName { get; set; } = string.Empty;
-
-        public string QrToken { get; set; } = string.Empty;
-
-        public bool PaymentRequested { get; set; }
-
-        public DateTime? RequestedAt { get; set; }
-
-        public List<CustomerOrderSeed> Orders { get; set; } = new();
-    }
-
-    private sealed class CustomerOrderSeed
-    {
-        public int Id { get; set; }
-
-        public DateTime CreatedAt { get; set; }
-
-        public string? CustomerName { get; set; }
-
-        public string? PhoneNumber { get; set; }
-
-        public List<OrderLineViewModel> Items { get; set; } = new();
-    }
+    private static int ToIntSessionId(long value)
+        => value > int.MaxValue ? int.MaxValue : (int)value;
 }

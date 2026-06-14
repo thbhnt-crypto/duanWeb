@@ -1,90 +1,71 @@
 @model DuAnWeb.Models.ViewModels.Customer.BillViewModel
 
 @{
-    ViewData["Title"] = "Bill hien tai";
+    ViewData["Title"] = "Hóa đơn";
+    ViewData["CustomerTableName"] = Model.TableName;
+    ViewData["CustomerQrToken"] = Model.QrToken;
+    ViewData["CustomerSessionId"] = Model.SessionId;
+    Layout = "_CustomerLayout";
 }
 
-<link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
-
 <section class="customer-page" data-request-payment-url="@Url.Action("RequestPayment", "Customer")" data-session-id="@Model.SessionId">
-    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-4">
-        <div>
-            <p class="text-uppercase text-muted small mb-1">Customer Bill</p>
-            <h1 class="h3 mb-1">Bill - @Model.TableName</h1>
-            <p class="text-muted mb-0">Session: <code>@Model.SessionId</code></p>
-        </div>
-        <div class="align-self-md-end">
-            <div class="d-flex gap-2">
-                <a class="btn btn-outline-secondary btn-sm" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@Model.QrToken">
-                    Tiep tuc goi mon
-                </a>
-                <a class="btn btn-outline-secondary btn-sm" asp-controller="Customer" asp-action="OrderHistory" asp-route-sessionId="@Model.SessionId">
-                    Lich su order
-                </a>
-            </div>
-        </div>
+    <div class="customer-welcome">
+        <p class="eyebrow">THANH TOÁN</p>
+        <h2>Hóa đơn @Model.TableName</h2>
+        <p>Kiểm tra món đã gọi trước khi gửi yêu cầu thanh toán.</p>
     </div>
 
     @if (Model.Orders.Count == 0)
     {
-        <div class="alert alert-info">Bill chua co mon nao.</div>
+        <div class="customer-card">
+            <h2>Bill chưa có món</h2>
+            <p>Hãy gọi món trước khi thanh toán.</p>
+            <a class="btn-primary" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@Model.QrToken">Gọi món</a>
+        </div>
     }
     else
     {
-        <div class="card">
-            <div class="card-body">
-                <table class="table align-middle">
-                    <thead>
-                        <tr>
-                            <th>Mon</th>
-                            <th class="text-end">SL</th>
-                            <th class="text-end">Gia</th>
-                            <th class="text-end">Tam tinh</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var order in Model.Orders)
-                        {
-                            <tr class="table-secondary">
-                                <td colspan="4">Order #@order.OrderId - @order.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
-                            </tr>
-                            @foreach (var item in order.Items)
-                            {
-                                <tr>
-                                    <td>@item.ItemName</td>
-                                    <td class="text-end">@item.Quantity</td>
-                                    <td class="text-end">@item.UnitPrice.ToString("N0") d</td>
-                                    <td class="text-end">@item.LineTotal.ToString("N0") d</td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <th colspan="3" class="text-end">Tong cong</th>
-                            <th class="text-end">@Model.Total.ToString("N0") d</th>
-                        </tr>
-                    </tfoot>
-                </table>
-
-                <div class="d-flex flex-column flex-md-row justify-content-between gap-2 align-items-md-center">
-                    <div id="paymentStatus" class="small">
-                        @if (Model.PaymentRequested)
-                        {
-                            <span class="text-success">
-                                Da gui yeu cau thanh toan luc @Model.RequestedAt?.ToString("HH:mm dd/MM/yyyy")
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="text-muted">Chua yeu cau thanh toan.</span>
-                        }
+        <div class="order-list">
+            @foreach (var order in Model.Orders)
+            {
+                <article class="order-card">
+                    <div class="order-group-header">
+                        <strong>Đơn #@order.OrderId</strong>
+                        <span>@order.CreatedAt.ToString("HH:mm dd/MM/yyyy")</span>
                     </div>
-                    <button id="requestPaymentButton" type="button" class="btn btn-success" @(Model.PaymentRequested ? "disabled" : "")>
-                        Yeu cau thanh toan
-                    </button>
-                </div>
+
+                    @foreach (var item in order.Items)
+                    {
+                        <div class="cart-item-row">
+                            <span>@item.ItemName x @item.Quantity</span>
+                            <strong>@item.LineTotal.ToString("N0") đ</strong>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+
+        <div class="bill-summary">
+            <div class="bill-row total">
+                <span>Tổng cộng</span>
+                <span>@Model.Total.ToString("N0") đ</span>
             </div>
+            <div id="paymentStatus" class="payment-status">
+                @if (Model.PaymentRequested)
+                {
+                    <span class="text-success">Đã gửi yêu cầu thanh toán lúc @Model.RequestedAt?.ToString("HH:mm dd/MM/yyyy")</span>
+                }
+                else
+                {
+                    <span>Chưa yêu cầu thanh toán.</span>
+                }
+            </div>
+            <button id="requestPaymentButton" type="button" class="btn-primary" @(Model.PaymentRequested ? "disabled" : "")>
+                Gửi yêu cầu thanh toán
+            </button>
+            <a class="btn-secondary" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@Model.QrToken">
+                Tiếp tục gọi món
+            </a>
         </div>
     }
 </section>

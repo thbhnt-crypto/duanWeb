@@ -1,7 +1,9 @@
 @model DuAnWeb.Models.ViewModels.Feedback.FeedbackFormViewModel
 
 @{
+    Layout = "_CustomerLayout";
     ViewData["Title"] = "Feedback";
+    ViewData["CustomerTableName"] = Model.TableName;
 }
 
 @section Styles {
@@ -15,35 +17,35 @@
         <input type="hidden" asp-for="BillCode" />
         <input type="hidden" asp-for="TableName" />
 
-        <p class="feedback-eyebrow">Cam on quy khach</p>
-        <h1>Danh gia trai nghiem</h1>
+        <p class="feedback-eyebrow">Cảm ơn quý khách</p>
+        <h1>Đánh giá trải nghiệm</h1>
         <p class="feedback-subtitle">@Model.TableName | Bill @Model.BillCode</p>
 
         <div asp-validation-summary="ModelOnly" class="feedback-error"></div>
 
         <label>
-            Ten khach hang
+            Tên khách hàng
             <input asp-for="CustomerName" maxlength="100" />
         </label>
         <label>
-            So dien thoai
+            Số điện thoại
             <input asp-for="CustomerPhone" maxlength="20" />
         </label>
         <label>
-            Danh gia
+            Đánh giá
             <select asp-for="Rating">
-                <option value="5">5 - Rat hai long</option>
-                <option value="4">4 - Hai long</option>
-                <option value="3">3 - Tam on</option>
-                <option value="2">2 - Chua tot</option>
-                <option value="1">1 - Can cai thien</option>
+                <option value="5">5 - Rất hài lòng</option>
+                <option value="4">4 - Hài lòng</option>
+                <option value="3">3 - Tạm ổn</option>
+                <option value="2">2 - Chưa tốt</option>
+                <option value="1">1 - Cần cải thiện</option>
             </select>
         </label>
         <label>
-            Gop y
+            Góp ý
             <textarea asp-for="Comment" maxlength="1000" required></textarea>
         </label>
-        <button type="submit">Gui feedback</button>
+        <button type="submit">Gửi feedback</button>
     </form>
 </section>
 

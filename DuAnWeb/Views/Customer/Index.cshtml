@@ -1,10 +1,13 @@
 @model DuAnWeb.Models.ViewModels.Customer.CustomerHomeViewModel
 
 @{
-    ViewData["Title"] = "Menu khach hang";
+    ViewData["Title"] = "Thực đơn";
+    ViewData["CustomerTableName"] = Model.TableName;
+    ViewData["CustomerQrToken"] = Model.QrToken;
+    ViewData["CustomerSessionId"] = Model.SessionId;
+    Layout = "_CustomerLayout";
+    const string fallbackImage = "/images/menu/lau-thai-hai-san.jpg";
 }
-
-<link rel="stylesheet" href="~/css/customer.css" asp-append-version="true" />
 
 <section class="customer-menu"
          data-place-order-url="@Url.Action("PlaceOrder", "Customer")"
@@ -12,25 +15,16 @@
          data-bill-url="@Url.Action("Bill", "Customer", new { sessionId = Model.SessionId })"
          data-session-id="@Model.SessionId"
          data-qr-token="@Model.QrToken">
-    <div class="d-flex flex-column flex-md-row justify-content-between gap-2 mb-4">
-        <div>
-            <p class="text-uppercase text-muted small mb-1">Customer QR/Menu</p>
-            <h1 class="h3 mb-1">Menu @Model.TableName</h1>
-            <p class="text-muted mb-0">
-                QR token: <code>@Model.QrToken</code>
-                <span class="mx-2">|</span>
-                Session: <code>@Model.SessionId</code>
-            </p>
-        </div>
-        <div class="align-self-md-end">
-            <span class="badge text-bg-success">QR hop le</span>
-        </div>
+    <div class="customer-welcome">
+        <p class="eyebrow">ORDERQR RESTAURANT</p>
+        <h2>Chọn món tại @Model.TableName</h2>
+        <p>Đơn sau khi gửi sẽ vào bếp và hiển thị trên màn Kitchen.</p>
     </div>
 
-    <div class="customer-toolbar mb-3">
-        <input id="menuSearch" class="form-control" type="search" placeholder="Tim mon..." />
-        <select id="categoryFilter" class="form-select">
-            <option value="">Tat ca danh muc</option>
+    <div class="customer-toolbar">
+        <input id="menuSearch" class="note-input" type="search" placeholder="Tìm món..." />
+        <select id="categoryFilter" class="note-input">
+            <option value="">Tất cả danh mục</option>
             @foreach (var category in Model.Categories)
             {
                 <option value="@category">@category</option>
@@ -38,81 +32,67 @@
         </select>
     </div>
 
-    <div class="customer-grid">
-        <div>
-            <div class="row g-3" id="menuList">
-                @foreach (var item in Model.MenuItems)
-                {
-                    <div class="col-12 col-md-6"
-                         data-menu-card
-                         data-name="@item.Name.ToLowerInvariant()"
-                         data-category="@item.CategoryName">
-                        <article class="card h-100 customer-item">
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between gap-3">
-                                    <h2 class="h5 card-title mb-1">@item.Name</h2>
-                                    <span class="text-nowrap fw-semibold">@item.Price.ToString("N0") d</span>
-                                </div>
-                                <p class="small text-muted mb-2">@item.CategoryName</p>
-                                <p class="card-text">@item.Description</p>
-                                <button type="button"
-                                        class="btn btn-primary btn-sm mt-2"
-                                        data-add-to-cart
-                                        data-id="@item.Id"
-                                        data-name="@item.Name"
-                                        data-price="@item.Price">
-                                    Them vao gio
-                                </button>
-                            </div>
-                        </article>
-                    </div>
-                }
+    <div class="menu-grid" id="menuList">
+        @foreach (var item in Model.MenuItems)
+        {
+            var imageUrl = string.IsNullOrWhiteSpace(item.ImageUrl) ? fallbackImage : item.ImageUrl;
+            <article class="menu-item"
+                     data-menu-card
+                     data-name="@item.Name.ToLowerInvariant()"
+                     data-category="@item.CategoryName">
+                <div class="item-image-wrap">
+                    <img class="item-img" src="@imageUrl" alt="@item.Name" loading="lazy" />
+                    <span class="item-quantity" data-item-quantity aria-label="Số lượng đã chọn" hidden>0</span>
+                </div>
+                <div class="item-info">
+                    <p class="item-category">@item.CategoryName</p>
+                    <h3 class="item-name">@item.Name</h3>
+                    <p class="item-desc">@item.Description</p>
+                    <div class="item-price">@item.Price.ToString("N0") đ</div>
+                </div>
+                <button type="button"
+                        class="btn-add"
+                        aria-label="Thêm @item.Name vào giỏ"
+                        data-add-to-cart
+                        data-id="@item.Id"
+                        data-name="@item.Name"
+                        data-price="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                        aria-pressed="false">
+                    +
+                </button>
+            </article>
+        }
+    </div>
+
+    <aside id="cartPanel" class="customer-cart">
+        <div class="cart-heading">
+            <div>
+                <p class="eyebrow">GIỎ HÀNG</p>
+                <h2>Kiểm tra đơn</h2>
             </div>
+            <strong id="cartTotal">0 đ</strong>
         </div>
 
-        <aside class="customer-cart">
-            <h2 class="h5">Gio hang</h2>
-            <div id="cartItems" class="cart-items text-muted">Chua co mon nao.</div>
+        <div id="cartItems" class="cart-items text-muted">Chưa có món nào.</div>
 
-            <div class="cart-total">
-                <span>Tong tien</span>
-                <strong id="cartTotal">0 d</strong>
-            </div>
+        <div class="customer-fields">
+            <label for="customerName">Tên khách</label>
+            <input id="customerName" class="note-input" autocomplete="name" placeholder="Tên của bạn" />
 
-            <div class="mt-3">
-                <label class="form-label" for="customerName">Ten khach</label>
-                <input id="customerName" class="form-control" autocomplete="name" />
-            </div>
+            <label for="phoneNumber">Số điện thoại</label>
+            <input id="phoneNumber" class="note-input" autocomplete="tel" placeholder="0xxxxxxxxx" />
+        </div>
 
-            <div class="mt-3">
-                <label class="form-label" for="phoneNumber">So dien thoai</label>
-                <input id="phoneNumber" class="form-control" autocomplete="tel" />
-            </div>
+        <button id="placeOrderButton" type="button" class="btn-primary">
+            Gửi đơn vào bếp
+        </button>
 
-            <button id="placeOrderButton" type="button" class="btn btn-success w-100 mt-3">
-                Dat mon
-            </button>
-
-            <div id="orderMessage" class="small mt-3" role="status"></div>
-            <div id="orderLinks" class="d-grid gap-2 mt-3" hidden>
-                <a id="orderHistoryLink" class="btn btn-outline-secondary btn-sm" href="#">
-                    Xem lich su order
-                </a>
-                <a id="orderBillLink" class="btn btn-outline-secondary btn-sm" href="#">
-                    Xem bill hien tai
-                </a>
-            </div>
-
-            <div class="d-grid gap-2 mt-3">
-                <a class="btn btn-outline-secondary btn-sm" href="@Url.Action("OrderHistory", "Customer", new { sessionId = Model.SessionId })">
-                    Xem lich su order
-                </a>
-                <a class="btn btn-outline-secondary btn-sm" href="@Url.Action("Bill", "Customer", new { sessionId = Model.SessionId })">
-                    Xem bill
-                </a>
-            </div>
-        </aside>
-    </div>
+        <div id="orderMessage" class="small mt-3" role="status"></div>
+        <div id="orderLinks" class="order-actions" hidden>
+            <a id="orderHistoryLink" class="btn-secondary" href="#">Xem lịch sử</a>
+            <a id="orderBillLink" class="btn-secondary" href="#">Xem bill</a>
+        </div>
+    </aside>
 </section>
 
 @section Scripts {
