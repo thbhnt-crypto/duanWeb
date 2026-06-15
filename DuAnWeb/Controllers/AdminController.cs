@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Security.Claims;
 using DuAnWeb.Models.Dtos;
 using DuAnWeb.Models.ViewModels.Admin;
@@ -91,10 +93,67 @@ public class AdminController(
 
     private string GetQrBaseUrl()
     {
-        var configuredUrl = configuration["Qr:PublicBaseUrl"];
-        return string.IsNullOrWhiteSpace(configuredUrl)
-            ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}"
-            : configuredUrl.TrimEnd('/');
+        var configuredUrl = configuration["Qr:PublicBaseUrl"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(configuredUrl)
+            && !configuredUrl.Equals("auto", StringComparison.OrdinalIgnoreCase))
+        {
+            return configuredUrl.TrimEnd('/');
+        }
+
+        var port = configuration.GetValue<int?>("Qr:PublicPort") is { } configuredPort and > 0
+            ? configuredPort
+            : Request.Host.Port ?? 5026;
+        var lanIp = GetLanIpv4Address();
+
+        if (!string.IsNullOrWhiteSpace(lanIp))
+        {
+            return $"http://{lanIp}:{port}";
+        }
+
+        var fallbackHost = string.IsNullOrWhiteSpace(Request.Host.Host) || Request.Host.Host is "0.0.0.0" or "::"
+            ? "localhost"
+            : Request.Host.Host;
+        return $"http://{fallbackHost}:{port}";
+    }
+
+    private static string? GetLanIpv4Address()
+    {
+        try
+        {
+            var addresses = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(networkInterface =>
+                    networkInterface.OperationalStatus == OperationalStatus.Up
+                    && networkInterface.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .SelectMany(networkInterface => networkInterface.GetIPProperties().UnicastAddresses)
+                .Select(unicastAddress => unicastAddress.Address)
+                .Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                .Where(address => !IPAddress.IsLoopback(address))
+                .Select(address => address.ToString())
+                .Where(IsPrivateIpv4Address)
+                .Distinct()
+                .ToList();
+
+            return addresses.FirstOrDefault(address => address.StartsWith("192.168.", StringComparison.Ordinal))
+                ?? addresses.FirstOrDefault(address => address.StartsWith("10.", StringComparison.Ordinal))
+                ?? addresses.FirstOrDefault();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool IsPrivateIpv4Address(string address)
+    {
+        if (!IPAddress.TryParse(address, out var ipAddress))
+        {
+            return false;
+        }
+
+        var bytes = ipAddress.GetAddressBytes();
+        return bytes[0] == 10
+            || bytes[0] == 192 && bytes[1] == 168
+            || bytes[0] == 172 && bytes[1] is >= 16 and <= 31;
     }
 
     private async Task<IActionResult> RunAndReturnAsync(Func<Task> action, string successMessage)

@@ -28,14 +28,6 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_ROLL_FORWARD": "Major"
       }
-    },
-    "IIS Express": {
-      "commandName": "IISExpress",
-      "launchBrowser": true,
-      "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "DOTNET_ROLL_FORWARD": "Major"
-      }
     }
   }
 }

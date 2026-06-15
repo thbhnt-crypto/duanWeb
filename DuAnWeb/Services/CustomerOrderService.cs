@@ -1,3 +1,4 @@
+using System.Data;
 using DuAnWeb.Data;
 using DuAnWeb.Models.Entities;
 using DuAnWeb.Models.Enums;
@@ -276,8 +277,19 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
             return session;
         }
 
+        using var transaction = db.Database.BeginTransaction(IsolationLevel.Serializable);
+
+        session = GetOpenSessionQuery()
+            .FirstOrDefault(item => item.TableId == table.TableId);
+
+        if (session != null)
+        {
+            transaction.Commit();
+            return session;
+        }
+
         var now = DateTime.Now;
-        session = new DiningSession
+        var newSession = new DiningSession
         {
             TableId = table.TableId,
             SessionCode = CreateSessionCode(table, now),
@@ -288,10 +300,28 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
 
         table.Status = TableStatus.SERVING;
         table.UpdatedAt = now;
-        db.DiningSessions.Add(session);
-        db.SaveChanges();
+        db.DiningSessions.Add(newSession);
 
-        return GetOpenSessionQuery().Single(item => item.SessionId == session.SessionId);
+        try
+        {
+            db.SaveChanges();
+            transaction.Commit();
+        }
+        catch (DbUpdateException)
+        {
+            transaction.Rollback();
+            db.ChangeTracker.Clear();
+            var existingSession = GetOpenSessionQuery()
+                .FirstOrDefault(item => item.TableId == table.TableId);
+            if (existingSession != null)
+            {
+                return existingSession;
+            }
+
+            throw;
+        }
+
+        return GetOpenSessionQuery().Single(item => item.SessionId == newSession.SessionId);
     }
 
     private DiningSession? GetOpenSessionForOrder(RestaurantTable table, int sessionId)
@@ -438,7 +468,7 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static string CreateSessionCode(RestaurantTable table, DateTime now)
-        => $"S{now:yyMMddHHmmssfff}{table.TableId:D2}";
+        => $"S{now:yyMMddHHmmssfff}{table.TableId:D2}{Random.Shared.Next(1000, 9999)}";
 
     private static string CreateBillCode(long sessionId, DateTime now)
         => $"B{now:yyyyMMddHHmmss}-{sessionId}";
