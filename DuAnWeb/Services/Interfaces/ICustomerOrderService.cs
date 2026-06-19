@@ -1,4 +1,5 @@
 using DuAnWeb.Models.ViewModels.Customer;
+using DuAnWeb.Models.Entities;
 
 namespace DuAnWeb.Services.Interfaces;
 
@@ -17,6 +18,10 @@ public interface ICustomerOrderService
     BillViewModel? GetBill(int sessionId);
 
     RequestPaymentResult RequestPayment(int sessionId);
+
+    CustomerProfile? GetCustomerByPhone(string phone);
+
+    CustomerHomeViewModel? IdentifyAndOpenMenu(string? qrToken, string phone, string name);
 }
 
 public sealed class PlaceOrderResult

@@ -1,0 +1,73 @@
+@model IReadOnlyList<DuAnWeb.Models.Dtos.AdminDailyStockDto>
+
+@{
+    ViewData["Title"] = "Kho hàng";
+    Layout = "_AdminLayout";
+}
+
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">DAILY INVENTORY</p>
+        <h1>Kho hàng hôm nay</h1>
+        <p>Mỗi món tự có tồn kho theo ngày. Hết suất thì món sẽ ẩn khỏi menu khách.</p>
+    </div>
+    <a asp-action="Menu" class="secondary-button">Quản lý thực đơn</a>
+</div>
+
+<section class="content-card">
+    <table class="admin-table simple">
+        <thead>
+            <tr>
+                <th>Món</th>
+                <th>Danh mục</th>
+                <th>Mặc định/ngày</th>
+                <th>Đầu ngày</th>
+                <th>Đã bán</th>
+                <th>Còn lại</th>
+                <th>Trạng thái</th>
+                <th>Cập nhật</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td><strong>@item.ItemName</strong></td>
+                <td>@item.CategoryName</td>
+                <td>@item.DefaultDailyQuantity</td>
+                <td>@item.OpeningQuantity</td>
+                <td>@item.SoldQuantity</td>
+                <td>@item.RemainingQuantity</td>
+                <td>
+                    <span class="status-pill @(item.IsOutOfStock ? "inactive" : item.RemainingQuantity <= 5 ? "warning" : "active")">
+                        @(item.IsOutOfStock ? "Hết món" : item.RemainingQuantity <= 5 ? "Sắp hết" : "Còn hàng")
+                    </span>
+                </td>
+                <td>
+                    <details class="edit-details">
+                        <summary>Sửa</summary>
+                        <div class="edit-popover">
+                            <form asp-action="UpdateStock" method="post" class="stack-form">
+                                <input type="hidden" name="itemId" value="@item.ItemId" />
+                                <label>
+                                    Suất mặc định mỗi ngày
+                                    <input name="DefaultDailyQuantity" type="number" min="0" value="@item.DefaultDailyQuantity" required />
+                                </label>
+                                <label>
+                                    Suất đầu ngày
+                                    <input name="OpeningQuantity" type="number" min="0" value="@item.OpeningQuantity" required />
+                                </label>
+                                <label>
+                                    Suất còn lại hôm nay
+                                    <input name="RemainingQuantity" type="number" min="0" value="@item.RemainingQuantity" required />
+                                </label>
+                                <button type="submit">Lưu kho</button>
+                            </form>
+                        </div>
+                    </details>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</section>

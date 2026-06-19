@@ -35,6 +35,7 @@ public class AdminMenuItemDto
     public string? Description { get; set; }
     public decimal Price { get; set; }
     public string? ImageUrl { get; set; }
+    public int DefaultDailyQuantity { get; set; } = 30;
     public bool IsAvailable { get; set; }
     public bool IsActive { get; set; }
 }
@@ -56,6 +57,9 @@ public class CreateMenuItemRequest
 
     [StringLength(500)]
     public string? ImageUrl { get; set; }
+
+    [Range(0, 100000, ErrorMessage = "Số suất mặc định không hợp lệ.")]
+    public int DefaultDailyQuantity { get; set; } = 30;
 
     public bool IsAvailable { get; set; } = true;
 }
@@ -86,4 +90,93 @@ public class AdminDashboardDto
     public int TableCount { get; set; }
     public int ServingTableCount { get; set; }
     public int UserCount { get; set; }
+    public decimal TodayRevenue { get; set; }
+    public int PaidBillCount { get; set; }
+    public int NewFeedbackCount { get; set; }
+    public int OutOfStockCount { get; set; }
+    public int LowStockCount { get; set; }
+    public IReadOnlyList<AdminBestSellerDto> BestSellers { get; set; } = Array.Empty<AdminBestSellerDto>();
+    public IReadOnlyList<AdminStockWarningDto> StockWarnings { get; set; } = Array.Empty<AdminStockWarningDto>();
+    public IReadOnlyList<AdminHourlyRevenueDto> HourlyRevenue { get; set; } = Array.Empty<AdminHourlyRevenueDto>();
+    public IReadOnlyList<AdminCategoryDistributionDto> CategoryDistribution { get; set; } = Array.Empty<AdminCategoryDistributionDto>();
+}
+
+public class AdminHourlyRevenueDto
+{
+    public int Hour { get; set; }
+    public string HourLabel { get; set; } = string.Empty;
+    public decimal Revenue { get; set; }
+}
+
+public class AdminCategoryDistributionDto
+{
+    public string CategoryName { get; set; } = string.Empty;
+    public int ItemCount { get; set; }
+}
+
+public class AdminBestSellerDto
+{
+    public string ItemName { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public int QuantitySold { get; set; }
+    public decimal Revenue { get; set; }
+}
+
+public class AdminStockWarningDto
+{
+    public string ItemName { get; set; } = string.Empty;
+    public int RemainingQuantity { get; set; }
+}
+
+public class AdminDailyStockDto
+{
+    public long StockId { get; set; }
+    public long ItemId { get; set; }
+    public string CategoryName { get; set; } = string.Empty;
+    public string ItemName { get; set; } = string.Empty;
+    public int DefaultDailyQuantity { get; set; }
+    public int OpeningQuantity { get; set; }
+    public int RemainingQuantity { get; set; }
+    public int SoldQuantity => Math.Max(0, OpeningQuantity - RemainingQuantity);
+    public bool IsOutOfStock => RemainingQuantity <= 0;
+}
+
+public class UpdateDailyStockRequest
+{
+    [Range(0, 100000)]
+    public int DefaultDailyQuantity { get; set; }
+
+    [Range(0, 100000)]
+    public int OpeningQuantity { get; set; }
+
+    [Range(0, 100000)]
+    public int RemainingQuantity { get; set; }
+}
+
+public class AdminFeedbackDto
+{
+    public long FeedbackId { get; set; }
+    public string BillCode { get; set; } = string.Empty;
+    public string TableName { get; set; } = string.Empty;
+    public string CustomerName { get; set; } = string.Empty;
+    public string CustomerPhone { get; set; } = string.Empty;
+    public byte? Rating { get; set; }
+    public string Comment { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+}
+
+public class RevenueReportLineDto
+{
+    public string BillCode { get; set; } = string.Empty;
+    public string TableName { get; set; } = string.Empty;
+    public DateTime? PaidAt { get; set; }
+    public string PaymentMethod { get; set; } = string.Empty;
+    public string ItemName { get; set; } = string.Empty;
+    public int Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal LineTotal { get; set; }
+    public decimal SubtotalAmount { get; set; }
+    public decimal ServiceFeeAmount { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal FinalAmount { get; set; }
 }

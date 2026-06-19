@@ -71,6 +71,7 @@
         </select>
         <input name="ItemName" placeholder="Tên món" required maxlength="150" />
         <input name="Price" type="number" min="0" step="1000" placeholder="Giá bán" required />
+        <input name="DefaultDailyQuantity" type="number" min="0" value="30" placeholder="Suất/ngày" required />
         <input name="Description" placeholder="Mô tả" maxlength="500" />
         <input name="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp" />
         <label class="checkbox-field"><input name="IsAvailable" type="checkbox" value="true" checked /> Mở bán</label>
@@ -97,6 +98,7 @@
                 <p>@item.Description</p>
             </div>
             <strong class="price">@item.Price.ToString("N0") đ</strong>
+            <span class="status-pill warning">@item.DefaultDailyQuantity suất/ngày</span>
             <span class="status-pill @(item.IsAvailable ? "active" : "inactive")">@(item.IsAvailable ? "Đang bán" : "Tạm hết")</span>
             <div class="row-actions">
                 <form asp-action="SetAvailability" method="post">
@@ -118,6 +120,7 @@
                             </select>
                             <input name="ItemName" value="@item.ItemName" required />
                             <input name="Price" type="number" min="0" step="1000" value="@item.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+                            <input name="DefaultDailyQuantity" type="number" min="0" value="@item.DefaultDailyQuantity" required />
                             <textarea name="Description" rows="3">@item.Description</textarea>
                             <input name="imageFile" type="file" accept=".jpg,.jpeg,.png,.webp" />
                             <label><input name="IsAvailable" type="checkbox" value="true" checked="@item.IsAvailable" /> Mở bán</label>

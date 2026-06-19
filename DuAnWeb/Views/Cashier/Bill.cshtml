@@ -3,6 +3,8 @@
 @{
     ViewData["Title"] = "Bill thu ngân";
     Layout = "_InternalLayout";
+    var qrAmount = decimal.ToInt64(decimal.Round(Model.FinalAmount, 0));
+    var qrUrl = $"https://img.vietqr.io/image/970407-4720033333-compact2.png?amount={qrAmount}&accountName={Uri.EscapeDataString("NGUYEN DUC TRUONG")}";
 }
 
 @section Styles {
@@ -79,10 +81,21 @@
             {
                 <div class="cashier-alert error">@Model.BlockReason</div>
             }
+            else
+            {
+                <div class="bank-qr-panel">
+                    <div>
+                        <h3>QR chuyển khoản</h3>
+                        <p>Techcombank - 4720033333</p>
+                        <p>NGUYEN DUC TRUONG</p>
+                    </div>
+                    <img src="@qrUrl" alt="QR thanh toán Techcombank @Model.FinalAmount.ToString("N0") đ" />
+                    <small>Khách quét mã sẽ thấy sẵn số tiền @Model.FinalAmount.ToString("N0") đ. Thu ngân tự kiểm tra giao dịch rồi xác nhận.</small>
+                </div>
+            }
 
             <form asp-controller="Cashier" asp-action="Pay" method="post" class="payment-form">
                 <input type="hidden" name="SessionId" value="@Model.SessionId" />
-                <input type="hidden" name="PaymentMethod" value="CASH" />
                 <label>
                     Mã giao dịch/ghi chú ngắn
                     <input type="text" name="TransactionRef" maxlength="100" />
@@ -91,7 +104,8 @@
                     Ghi chú
                     <textarea name="Note" maxlength="255"></textarea>
                 </label>
-                <button type="submit" class="cashier-primary" @(Model.CanPay ? "" : "disabled")>Xác nhận tiền mặt</button>
+                <button type="submit" name="PaymentMethod" value="CASH" class="cashier-primary" @(Model.CanPay ? "" : "disabled")>Xác nhận tiền mặt</button>
+                <button type="submit" name="PaymentMethod" value="BANK_TRANSFER" class="cashier-secondary" @(Model.CanPay ? "" : "disabled")>Xác nhận đã nhận chuyển khoản</button>
             </form>
         </aside>
     </div>

@@ -13,4 +13,8 @@ public class CustomerHomeViewModel
     public List<string> Categories { get; set; } = new();
 
     public List<MenuItemCardViewModel> MenuItems { get; set; } = new();
+
+    public string? CustomerName { get; set; }
+
+    public string? CustomerPhone { get; set; }
 }

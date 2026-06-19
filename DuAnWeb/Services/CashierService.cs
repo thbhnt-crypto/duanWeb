@@ -158,4 +158,32 @@ public class CashierService(ApplicationDbContext db) : ICashierService
 
         return isPaid ? "Bill đã thanh toán." : null;
     }
+
+    public async Task ForceCloseSessionAsync(long sessionId, CancellationToken cancellationToken = default)
+    {
+        var session = await db.DiningSessions
+            .Include(x => x.Table)
+            .Include(x => x.Bill)
+            .SingleOrDefaultAsync(x => x.SessionId == sessionId && x.ClosedAt == null, cancellationToken);
+
+        if (session == null)
+        {
+            throw new KeyNotFoundException("Không tìm thấy phiên đang hoạt động của bàn.");
+        }
+
+        var now = DateTime.Now;
+        session.ClosedAt = now;
+        session.UpdatedAt = now;
+
+        session.Table.Status = TableStatus.EMPTY;
+        session.Table.UpdatedAt = now;
+
+        if (session.Bill != null && session.Bill.PaymentStatus != PaymentStatus.PAID)
+        {
+            session.Bill.PaymentStatus = PaymentStatus.CANCELLED;
+            session.Bill.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

@@ -16,4 +16,8 @@ public interface IAdminService
     Task SetMenuItemAvailabilityAsync(long id, bool isAvailable, long? changedByUserId);
     Task<IReadOnlyList<AdminTableDto>> GetTablesAsync(string baseUrl);
     Task<AdminTableDto?> GetTableAsync(int id, string baseUrl);
+    Task<IReadOnlyList<AdminDailyStockDto>> GetTodayStocksAsync();
+    Task UpdateTodayStockAsync(long itemId, UpdateDailyStockRequest request);
+    Task<IReadOnlyList<AdminFeedbackDto>> GetFeedbacksAsync();
+    Task<IReadOnlyList<RevenueReportLineDto>> GetRevenueReportAsync(DateTime? fromDate, DateTime? toDate);
 }

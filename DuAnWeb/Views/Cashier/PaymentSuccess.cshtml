@@ -32,10 +32,6 @@
             </div>
         </dl>
 
-        @if (Model.FeedbackToken.HasValue)
-        {
-            <a class="cashier-secondary" asp-controller="Feedback" asp-action="Index" asp-route-token="@Model.FeedbackToken">Mở feedback cho khách</a>
-        }
         <a class="cashier-primary" asp-controller="Cashier" asp-action="Tables">Về danh sách bàn</a>
     </article>
 </section>

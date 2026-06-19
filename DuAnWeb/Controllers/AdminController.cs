@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Security.Claims;
+using ClosedXML.Excel;
 using DuAnWeb.Models.Dtos;
 using DuAnWeb.Models.ViewModels.Admin;
 using DuAnWeb.Services.Interfaces;
@@ -91,6 +92,81 @@ public class AdminController(
             : File(qrService.GeneratePng(table.QrUrl), "image/png");
     }
 
+    [HttpGet]
+    public async Task<IActionResult> Inventory()
+        => View(await adminService.GetTodayStocksAsync());
+
+    [HttpPost]
+    public async Task<IActionResult> UpdateStock(long itemId, UpdateDailyStockRequest request)
+        => await RunAndReturnAsync(
+            () => adminService.UpdateTodayStockAsync(itemId, request),
+            "Đã cập nhật kho hôm nay.",
+            nameof(Inventory));
+
+    [HttpGet]
+    public async Task<IActionResult> Feedbacks()
+        => View(await adminService.GetFeedbacksAsync());
+
+    [HttpGet]
+    public async Task<IActionResult> ExportRevenue(DateTime? fromDate, DateTime? toDate)
+    {
+        var lines = await adminService.GetRevenueReportAsync(fromDate, toDate);
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Doanh thu");
+        var headers = new[]
+        {
+            "Mã bill",
+            "Bàn",
+            "Thời gian thanh toán",
+            "Phương thức",
+            "Món",
+            "Số lượng",
+            "Đơn giá",
+            "Tiền món",
+            "Tạm tính bill",
+            "Phí dịch vụ",
+            "Thuế",
+            "Tổng bill"
+        };
+
+        for (var index = 0; index < headers.Length; index++)
+        {
+            sheet.Cell(1, index + 1).Value = headers[index];
+            sheet.Cell(1, index + 1).Style.Font.Bold = true;
+        }
+
+        var row = 2;
+        foreach (var line in lines)
+        {
+            sheet.Cell(row, 1).Value = line.BillCode;
+            sheet.Cell(row, 2).Value = line.TableName;
+            sheet.Cell(row, 3).Value = line.PaidAt;
+            sheet.Cell(row, 4).Value = line.PaymentMethod;
+            sheet.Cell(row, 5).Value = line.ItemName;
+            sheet.Cell(row, 6).Value = line.Quantity;
+            sheet.Cell(row, 7).Value = line.UnitPrice;
+            sheet.Cell(row, 8).Value = line.LineTotal;
+            sheet.Cell(row, 9).Value = line.SubtotalAmount;
+            sheet.Cell(row, 10).Value = line.ServiceFeeAmount;
+            sheet.Cell(row, 11).Value = line.TaxAmount;
+            sheet.Cell(row, 12).Value = line.FinalAmount;
+            row++;
+        }
+
+        sheet.Columns().AdjustToContents();
+        sheet.RangeUsed()?.SetAutoFilter();
+        sheet.Column(3).Style.DateFormat.Format = "HH:mm dd/MM/yyyy";
+        sheet.Columns(7, 12).Style.NumberFormat.Format = "#,##0";
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        var fileName = $"bao-cao-doanh-thu-{DateTime.Now:yyyyMMddHHmm}.xlsx";
+        return File(
+            stream.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            fileName);
+    }
+
     private string GetQrBaseUrl()
     {
         var configuredUrl = configuration["Qr:PublicBaseUrl"]?.Trim();
@@ -156,7 +232,7 @@ public class AdminController(
             || bytes[0] == 172 && bytes[1] is >= 16 and <= 31;
     }
 
-    private async Task<IActionResult> RunAndReturnAsync(Func<Task> action, string successMessage)
+    private async Task<IActionResult> RunAndReturnAsync(Func<Task> action, string successMessage, string redirectAction = nameof(Menu))
     {
         try
         {
@@ -168,7 +244,7 @@ public class AdminController(
             TempData["Error"] = ex.Message;
         }
 
-        return RedirectToAction(nameof(Menu));
+        return RedirectToAction(redirectAction);
     }
 
     private async Task<string?> SaveImageAsync(IFormFile? file, string? currentUrl)

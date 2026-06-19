@@ -9,4 +9,6 @@ public interface ICashierService
     Task<BillDetailViewModel?> GetBillBySessionAsync(long sessionId, CancellationToken cancellationToken = default);
 
     Task<BillDetailViewModel?> GetBillByTableAsync(int tableId, CancellationToken cancellationToken = default);
+
+    Task ForceCloseSessionAsync(long sessionId, CancellationToken cancellationToken = default);
 }

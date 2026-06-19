@@ -184,6 +184,42 @@ namespace DuAnWeb.Data.Migrations
                     b.ToTable("customer_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("DuAnWeb.Models.Entities.DailyMenuStock", b =>
+                {
+                    b.Property<long>("StockId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("StockId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("MenuItemId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("OpeningQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RemainingQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StockDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("StockId");
+
+                    b.HasIndex("MenuItemId", "StockDate")
+                        .IsUnique();
+
+                    b.HasIndex("StockDate", "RemainingQuantity");
+
+                    b.ToTable("daily_menu_stocks", (string)null);
+                });
+
             modelBuilder.Entity("DuAnWeb.Models.Entities.DiningSession", b =>
                 {
                     b.Property<long>("SessionId")
@@ -309,6 +345,9 @@ namespace DuAnWeb.Data.Migrations
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<int>("DefaultDailyQuantity")
+                        .HasColumnType("int");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -689,6 +728,17 @@ namespace DuAnWeb.Data.Migrations
                     b.Navigation("Table");
                 });
 
+            modelBuilder.Entity("DuAnWeb.Models.Entities.DailyMenuStock", b =>
+                {
+                    b.HasOne("DuAnWeb.Models.Entities.MenuItem", "MenuItem")
+                        .WithMany("DailyStocks")
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MenuItem");
+                });
+
             modelBuilder.Entity("DuAnWeb.Models.Entities.MenuItem", b =>
                 {
                     b.HasOne("DuAnWeb.Models.Entities.User", "AvailabilityChangedByUser")
@@ -821,6 +871,8 @@ namespace DuAnWeb.Data.Migrations
 
             modelBuilder.Entity("DuAnWeb.Models.Entities.MenuItem", b =>
                 {
+                    b.Navigation("DailyStocks");
+
                     b.Navigation("OrderItems");
                 });
 

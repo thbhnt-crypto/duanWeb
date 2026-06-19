@@ -1,0 +1,59 @@
+@model DuAnWeb.Models.ViewModels.Customer.CustomerHomeViewModel
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = "Giỏ hàng";
+    ViewData["CustomerTableName"] = Model.TableName;
+    ViewData["CustomerQrToken"] = Model.QrToken;
+    ViewData["CustomerSessionId"] = Model.SessionId;
+    Layout = "_CustomerLayout";
+
+    var availableIds = Model.MenuItems.Select(item => item.Id).ToArray();
+}
+
+<section class="customer-page customer-cart-page"
+         data-cart-page
+         data-place-order-url="@Url.Action("PlaceOrder", "Customer")"
+         data-history-url="@Url.Action("OrderHistory", "Customer", new { sessionId = Model.SessionId })"
+         data-bill-url="@Url.Action("Bill", "Customer", new { sessionId = Model.SessionId })"
+         data-session-id="@Model.SessionId"
+         data-qr-token="@Model.QrToken"
+         data-available-ids='@JsonSerializer.Serialize(availableIds)'>
+    <div class="customer-welcome">
+        <p class="eyebrow">GIỎ HÀNG</p>
+        <h2>Kiểm tra món tại @Model.TableName</h2>
+        <p>Tăng giảm số lượng trước khi gửi đơn vào bếp.</p>
+    </div>
+
+    <article class="customer-cart">
+        <div class="cart-heading">
+            <div>
+                <p class="eyebrow">ĐƠN TẠM</p>
+                <h2>Món đã chọn</h2>
+            </div>
+            <strong id="cartTotal">0 đ</strong>
+        </div>
+
+        <div id="cartItems" class="cart-items text-muted">Chưa có món nào.</div>
+    </article>
+
+    <article class="customer-cart">
+        <!-- Hidden inputs to feed customer-cart-page.js -->
+        <input type="hidden" id="customerName" value="@Model.CustomerName" />
+        <input type="hidden" id="phoneNumber" value="@Model.CustomerPhone" />
+
+        <button id="placeOrderButton" type="button" class="btn-primary">
+            Gửi đơn vào bếp
+        </button>
+
+        <div id="orderMessage" class="small mt-3" role="status"></div>
+        <div id="orderLinks" class="order-actions" hidden>
+            <a id="orderHistoryLink" class="btn-secondary" href="@Url.Action("OrderHistory", "Customer", new { sessionId = Model.SessionId })">Xem lịch sử</a>
+            <a id="orderBillLink" class="btn-secondary" href="@Url.Action("Bill", "Customer", new { sessionId = Model.SessionId })">Xem bill</a>
+        </div>
+    </article>
+</section>
+
+@section Scripts {
+    <script src="~/js/customer-cart-page.js" asp-append-version="true"></script>
+}

@@ -74,6 +74,23 @@ public class CashierController(ICashierService cashierService, IPaymentService p
         }
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ForceCloseSession(long sessionId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await cashierService.ForceCloseSessionAsync(sessionId, cancellationToken);
+            TempData["Success"] = "Đã đóng phiên hoạt động của bàn thành công.";
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = "Không thể đóng phiên hoạt động: " + ex.Message;
+        }
+
+        return RedirectToAction(nameof(Tables));
+    }
+
     [HttpGet]
     public async Task<IActionResult> PaymentSuccess(long billId, CancellationToken cancellationToken)
     {

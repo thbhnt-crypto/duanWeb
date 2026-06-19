@@ -10,15 +10,99 @@ namespace DuAnWeb.Services;
 public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdminService
 {
     public async Task<AdminDashboardDto> GetDashboardAsync()
-        => new()
+    {
+        await EnsureTodayStocksAsync();
+        var today = DateTime.Today;
+        var tomorrow = today.AddDays(1);
+
+        var paidBillsToday = await db.Bills
+            .AsNoTracking()
+            .Where(x => x.PaymentStatus == PaymentStatus.PAID && x.PaidAt >= today && x.PaidAt < tomorrow)
+            .ToListAsync();
+
+        var bestSellers = await db.OrderItems
+            .AsNoTracking()
+            .Where(item => item.Order.Session.Bill != null
+                && item.Order.Session.Bill.PaymentStatus == PaymentStatus.PAID
+                && item.Order.Session.Bill.PaidAt >= today
+                && item.Order.Session.Bill.PaidAt < tomorrow
+                && item.PrepStatus != PrepStatus.CANCELLED)
+            .GroupBy(item => new { item.MenuItemId, item.ItemNameSnapshot, item.MenuItem.ImageUrl })
+            .Select(group => new AdminBestSellerDto
+            {
+                ItemName = group.Key.ItemNameSnapshot,
+                ImageUrl = group.Key.ImageUrl,
+                QuantitySold = group.Sum(item => item.Quantity),
+                Revenue = group.Sum(item => item.UnitPriceSnapshot * item.Quantity)
+            })
+            .OrderByDescending(item => item.QuantitySold)
+            .ThenByDescending(item => item.Revenue)
+            .Take(5)
+            .ToListAsync();
+
+        var revenueByHour = paidBillsToday
+            .Where(bill => bill.PaidAt.HasValue)
+            .GroupBy(bill => bill.PaidAt!.Value.Hour)
+            .ToDictionary(group => group.Key, group => group.Sum(bill => bill.FinalAmount));
+
+        var firstHour = revenueByHour.Count == 0 ? 8 : Math.Min(8, revenueByHour.Keys.Min());
+        var lastHour = revenueByHour.Count == 0 ? 22 : Math.Max(22, revenueByHour.Keys.Max());
+        var hourlyRevenue = Enumerable.Range(firstHour, lastHour - firstHour + 1)
+            .Select(hour => new AdminHourlyRevenueDto
+            {
+                Hour = hour,
+                HourLabel = $"{hour:00}h",
+                Revenue = revenueByHour.GetValueOrDefault(hour)
+            })
+            .ToList();
+
+        var categoryDistribution = await db.MenuCategories
+            .AsNoTracking()
+            .Where(category => category.IsActive && !category.IsDeleted)
+            .OrderBy(category => category.DisplayOrder)
+            .ThenBy(category => category.CategoryName)
+            .Select(category => new AdminCategoryDistributionDto
+            {
+                CategoryName = category.CategoryName,
+                ItemCount = category.MenuItems.Count(item => item.IsActive && !item.IsDeleted)
+            })
+            .Where(category => category.ItemCount > 0)
+            .ToListAsync();
+
+        var stockWarnings = await db.DailyMenuStocks
+            .AsNoTracking()
+            .Include(stock => stock.MenuItem)
+            .Where(stock => stock.StockDate == today && stock.RemainingQuantity <= 5)
+            .Where(stock => stock.MenuItem.IsActive && !stock.MenuItem.IsDeleted)
+            .OrderBy(stock => stock.RemainingQuantity)
+            .ThenBy(stock => stock.MenuItem.ItemName)
+            .Take(8)
+            .Select(stock => new AdminStockWarningDto
+            {
+                ItemName = stock.MenuItem.ItemName,
+                RemainingQuantity = stock.RemainingQuantity
+            })
+            .ToListAsync();
+
+        return new AdminDashboardDto
         {
             CategoryCount = await db.MenuCategories.CountAsync(x => !x.IsDeleted && x.IsActive),
             MenuItemCount = await db.MenuItems.CountAsync(x => !x.IsDeleted && x.IsActive),
             AvailableItemCount = await db.MenuItems.CountAsync(x => !x.IsDeleted && x.IsActive && x.IsAvailable),
             TableCount = await db.RestaurantTables.CountAsync(x => x.IsActive),
             ServingTableCount = await db.RestaurantTables.CountAsync(x => x.Status != TableStatus.EMPTY),
-            UserCount = await db.Users.CountAsync(x => x.IsActive)
+            UserCount = await db.Users.CountAsync(x => x.IsActive),
+            TodayRevenue = paidBillsToday.Sum(x => x.FinalAmount),
+            PaidBillCount = paidBillsToday.Count,
+            NewFeedbackCount = await db.CustomerFeedbacks.CountAsync(x => x.CreatedAt >= today && x.CreatedAt < tomorrow),
+            OutOfStockCount = await db.DailyMenuStocks.CountAsync(x => x.StockDate == today && x.RemainingQuantity <= 0),
+            LowStockCount = await db.DailyMenuStocks.CountAsync(x => x.StockDate == today && x.RemainingQuantity > 0 && x.RemainingQuantity <= 5),
+            BestSellers = bestSellers,
+            StockWarnings = stockWarnings,
+            HourlyRevenue = hourlyRevenue,
+            CategoryDistribution = categoryDistribution
         };
+    }
 
     public async Task<IReadOnlyList<AdminCategoryDto>> GetCategoriesAsync(bool includeInactive = true)
         => await db.MenuCategories.AsNoTracking()
@@ -94,6 +178,7 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
                 Description = x.Description,
                 Price = x.Price,
                 ImageUrl = x.ImageUrl,
+                DefaultDailyQuantity = x.DefaultDailyQuantity,
                 IsAvailable = x.IsAvailable,
                 IsActive = x.IsActive
             })
@@ -109,6 +194,7 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
             Description = NormalizeOptional(request.Description),
             Price = request.Price,
             ImageUrl = NormalizeOptional(request.ImageUrl),
+            DefaultDailyQuantity = request.DefaultDailyQuantity,
             IsAvailable = request.IsAvailable,
             IsActive = true
         });
@@ -126,6 +212,7 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
         item.Description = NormalizeOptional(request.Description);
         item.Price = request.Price;
         item.ImageUrl = NormalizeOptional(request.ImageUrl);
+        item.DefaultDailyQuantity = request.DefaultDailyQuantity;
         item.IsAvailable = request.IsAvailable;
         item.IsActive = request.IsActive;
         item.UpdatedAt = DateTime.Now;
@@ -203,6 +290,128 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
         };
     }
 
+    public async Task<IReadOnlyList<AdminDailyStockDto>> GetTodayStocksAsync()
+    {
+        await EnsureTodayStocksAsync();
+        var today = DateTime.Today;
+
+        return await db.DailyMenuStocks
+            .AsNoTracking()
+            .Include(stock => stock.MenuItem)
+                .ThenInclude(item => item.Category)
+            .Where(stock => stock.StockDate == today)
+            .Where(stock => !stock.MenuItem.IsDeleted && !stock.MenuItem.Category.IsDeleted)
+            .OrderBy(stock => stock.MenuItem.Category.DisplayOrder)
+            .ThenBy(stock => stock.MenuItem.ItemName)
+            .Select(stock => new AdminDailyStockDto
+            {
+                StockId = stock.StockId,
+                ItemId = stock.MenuItemId,
+                CategoryName = stock.MenuItem.Category.CategoryName,
+                ItemName = stock.MenuItem.ItemName,
+                DefaultDailyQuantity = stock.MenuItem.DefaultDailyQuantity,
+                OpeningQuantity = stock.OpeningQuantity,
+                RemainingQuantity = stock.RemainingQuantity
+            })
+            .ToListAsync();
+    }
+
+    public async Task UpdateTodayStockAsync(long itemId, UpdateDailyStockRequest request)
+    {
+        if (request.RemainingQuantity > request.OpeningQuantity)
+        {
+            throw new ArgumentException("Số suất còn lại không được lớn hơn số suất đầu ngày.");
+        }
+
+        var item = await db.MenuItems.SingleOrDefaultAsync(x => x.ItemId == itemId && !x.IsDeleted)
+            ?? throw new KeyNotFoundException("Không tìm thấy món cần cập nhật kho.");
+
+        var today = DateTime.Today;
+        var stock = await db.DailyMenuStocks.SingleOrDefaultAsync(x => x.MenuItemId == itemId && x.StockDate == today);
+        if (stock == null)
+        {
+            stock = new DailyMenuStock
+            {
+                MenuItemId = itemId,
+                StockDate = today,
+                CreatedAt = DateTime.Now
+            };
+            db.DailyMenuStocks.Add(stock);
+        }
+
+        item.DefaultDailyQuantity = request.DefaultDailyQuantity;
+        item.UpdatedAt = DateTime.Now;
+        stock.OpeningQuantity = request.OpeningQuantity;
+        stock.RemainingQuantity = request.RemainingQuantity;
+        stock.UpdatedAt = DateTime.Now;
+
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<AdminFeedbackDto>> GetFeedbacksAsync()
+        => await db.CustomerFeedbacks
+            .AsNoTracking()
+            .Include(feedback => feedback.Bill)
+            .OrderByDescending(feedback => feedback.CreatedAt)
+            .Select(feedback => new AdminFeedbackDto
+            {
+                FeedbackId = feedback.FeedbackId,
+                BillCode = feedback.Bill != null ? feedback.Bill.BillCode : string.Empty,
+                TableName = feedback.TableNameSnapshot ?? string.Empty,
+                CustomerName = feedback.CustomerName ?? string.Empty,
+                CustomerPhone = feedback.CustomerPhone ?? string.Empty,
+                Rating = feedback.Rating,
+                Comment = feedback.Comment,
+                CreatedAt = feedback.CreatedAt
+            })
+            .ToListAsync();
+
+    public async Task<IReadOnlyList<RevenueReportLineDto>> GetRevenueReportAsync(DateTime? fromDate, DateTime? toDate)
+    {
+        var from = (fromDate ?? DateTime.Today).Date;
+        var toExclusive = (toDate ?? DateTime.Today).Date.AddDays(1);
+
+        var bills = await db.Bills
+            .AsNoTracking()
+            .Include(bill => bill.Payment)
+            .Include(bill => bill.Session)
+                .ThenInclude(session => session.Table)
+            .Include(bill => bill.Session)
+                .ThenInclude(session => session.Orders)
+                    .ThenInclude(order => order.OrderItems)
+            .Where(bill => bill.PaymentStatus == PaymentStatus.PAID && bill.PaidAt >= from && bill.PaidAt < toExclusive)
+            .OrderByDescending(bill => bill.PaidAt)
+            .ToListAsync();
+
+        return bills
+            .SelectMany(bill =>
+            {
+                var lines = bill.Session.Orders
+                    .OrderBy(order => order.OrderedAt)
+                    .SelectMany(order => order.OrderItems)
+                    .Where(item => item.PrepStatus != PrepStatus.CANCELLED)
+                    .ToList();
+                var money = BillingCalculator.Calculate(lines.Sum(item => item.UnitPriceSnapshot * item.Quantity));
+
+                return lines.Select(item => new RevenueReportLineDto
+                {
+                    BillCode = bill.BillCode,
+                    TableName = bill.Session.Table.TableName,
+                    PaidAt = bill.PaidAt,
+                    PaymentMethod = bill.Payment?.PaymentMethod ?? string.Empty,
+                    ItemName = item.ItemNameSnapshot,
+                    Quantity = item.Quantity,
+                    UnitPrice = item.UnitPriceSnapshot,
+                    LineTotal = item.UnitPriceSnapshot * item.Quantity,
+                    SubtotalAmount = money.SubtotalAmount,
+                    ServiceFeeAmount = money.ServiceFeeAmount,
+                    TaxAmount = money.TaxAmount,
+                    FinalAmount = bill.FinalAmount
+                });
+            })
+            .ToList();
+    }
+
     private async Task EnsureCategoryNameUniqueAsync(string name, int? excludeId = null)
     {
         var normalized = name.ToLower();
@@ -234,4 +443,45 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
 
     private static string? NormalizeOptional(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private async Task EnsureTodayStocksAsync()
+    {
+        var today = DateTime.Today;
+        var existingItemIds = await db.DailyMenuStocks
+            .Where(stock => stock.StockDate == today)
+            .Select(stock => stock.MenuItemId)
+            .ToListAsync();
+        var existingSet = existingItemIds.ToHashSet();
+
+        var missingItems = await db.MenuItems
+            .Where(item => item.IsActive && !item.IsDeleted)
+            .Where(item => !existingSet.Contains(item.ItemId))
+            .Select(item => new
+            {
+                item.ItemId,
+                item.DefaultDailyQuantity
+            })
+            .ToListAsync();
+
+        if (missingItems.Count == 0)
+        {
+            return;
+        }
+
+        var now = DateTime.Now;
+        foreach (var item in missingItems)
+        {
+            var quantity = Math.Max(0, item.DefaultDailyQuantity);
+            db.DailyMenuStocks.Add(new DailyMenuStock
+            {
+                MenuItemId = item.ItemId,
+                StockDate = today,
+                OpeningQuantity = quantity,
+                RemainingQuantity = quantity,
+                CreatedAt = now
+            });
+        }
+
+        await db.SaveChangesAsync();
+    }
 }

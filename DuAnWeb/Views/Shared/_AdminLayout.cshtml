@@ -11,9 +11,11 @@
     <aside class="admin-sidebar">
         <a asp-controller="Admin" asp-action="Dashboard" class="admin-logo">OrderQR</a>
         <nav>
-            <a asp-controller="Admin" asp-action="Dashboard">Tổng quan</a>
-            <a asp-controller="Admin" asp-action="Menu">Thực đơn</a>
-            <a asp-controller="Admin" asp-action="Tables">Bàn và QR</a>
+            <a asp-controller="Admin" asp-action="Dashboard"><span class="admin-nav-icon nav-overview"></span>Tổng quan</a>
+            <a asp-controller="Admin" asp-action="Menu"><span class="admin-nav-icon nav-menu"></span>Thực đơn</a>
+            <a asp-controller="Admin" asp-action="Inventory"><span class="admin-nav-icon nav-inventory"></span>Kho hàng</a>
+            <a asp-controller="Admin" asp-action="Feedbacks"><span class="admin-nav-icon nav-feedback"></span>Feedback</a>
+            <a asp-controller="Admin" asp-action="Tables"><span class="admin-nav-icon nav-table"></span>Bàn và QR</a>
         </nav>
         <form asp-controller="Account" asp-action="Logout" method="post">
             <button type="submit" class="logout-button">Đăng xuất</button>

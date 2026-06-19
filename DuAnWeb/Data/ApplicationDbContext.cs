@@ -8,6 +8,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Bill> Bills => Set<Bill>();
     public DbSet<CustomerFeedback> CustomerFeedbacks => Set<CustomerFeedback>();
     public DbSet<CustomerProfile> CustomerProfiles => Set<CustomerProfile>();
+    public DbSet<DailyMenuStock> DailyMenuStocks => Set<DailyMenuStock>();
     public DbSet<DiningSession> DiningSessions => Set<DiningSession>();
     public DbSet<MenuCategory> MenuCategories => Set<MenuCategory>();
     public DbSet<MenuItem> MenuItems => Set<MenuItem>();
@@ -79,6 +80,16 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             entity.Property(x => x.Price).HasPrecision(18, 2);
             entity.HasOne(x => x.Category).WithMany(x => x.MenuItems).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.AvailabilityChangedByUser).WithMany(x => x.MenuItems).HasForeignKey(x => x.AvailabilityChangedByUserId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<DailyMenuStock>(entity =>
+        {
+            entity.ToTable("daily_menu_stocks");
+            entity.HasKey(x => x.StockId);
+            entity.HasIndex(x => new { x.MenuItemId, x.StockDate }).IsUnique();
+            entity.HasIndex(x => new { x.StockDate, x.RemainingQuantity });
+            entity.Property(x => x.StockDate).HasColumnType("date");
+            entity.HasOne(x => x.MenuItem).WithMany(x => x.DailyStocks).HasForeignKey(x => x.MenuItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CustomerProfile>(entity =>

@@ -15,6 +15,21 @@
         <p>Kiểm tra món đã gọi trước khi gửi yêu cầu thanh toán.</p>
     </div>
 
+    @if (!string.IsNullOrWhiteSpace(Model.CustomerName))
+    {
+        <div class="customer-card customer-info-card" style="margin-bottom: 16px; padding: 14px 18px; display: flex; align-items: center; gap: 14px;">
+            <div style="background: rgba(178, 34, 34, 0.08); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--customer-primary); flex-shrink: 0;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-person-fill" viewBox="0 0 16 16">
+                    <path d="M3 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1H3Zm5-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/>
+                </svg>
+            </div>
+            <div>
+                <h3 style="margin: 0; font-size: 1.02rem; font-weight: 850; color: var(--customer-text);">@Model.CustomerName</h3>
+                <p style="margin: 2px 0 0; font-size: 0.86rem; color: var(--customer-muted);">Số điện thoại: @Model.CustomerPhone</p>
+            </div>
+        </div>
+    }
+
     @if (Model.Orders.Count == 0)
     {
         <div class="customer-card">

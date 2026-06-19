@@ -1,32 +1,197 @@
 @model DuAnWeb.Models.Dtos.AdminDashboardDto
+@using System.Globalization
+
 @{
     ViewData["Title"] = "Tổng quan";
     Layout = "_AdminLayout";
+
+    var maxRevenue = Math.Max(1m, Model.HourlyRevenue.Count == 0 ? 1m : Model.HourlyRevenue.Max(item => item.Revenue));
+    var totalCategoryItems = Model.CategoryDistribution.Sum(item => item.ItemCount);
+    var categoryColors = new[] { "#48a765", "#3f82d7", "#c59b2d", "#d95050", "#8b6bd6", "#2d9c9c" };
+    var segments = new List<string>();
+    var legends = new List<(string Name, int Count, string Color)>();
+    decimal cursor = 0;
+
+    for (var index = 0; index < Model.CategoryDistribution.Count; index++)
+    {
+        var item = Model.CategoryDistribution[index];
+        var color = categoryColors[index % categoryColors.Length];
+        var start = cursor;
+        var end = totalCategoryItems == 0 ? cursor : cursor + (item.ItemCount * 100m / totalCategoryItems);
+        segments.Add($"{color} {start.ToString("0.##", CultureInfo.InvariantCulture)}% {end.ToString("0.##", CultureInfo.InvariantCulture)}%");
+        legends.Add((item.CategoryName, item.ItemCount, color));
+        cursor = end;
+    }
+
+    var donutStyle = segments.Count == 0
+        ? "conic-gradient(#d8ddd7 0% 100%)"
+        : $"conic-gradient({string.Join(", ", segments)})";
+    var stockIsHealthy = Model.OutOfStockCount == 0 && Model.LowStockCount == 0;
 }
-<div class="page-heading">
-    <div>
-        <p class="eyebrow">F0-F2 FOUNDATION</p>
-        <h1>Tổng quan vận hành</h1>
-        <p>Nền dữ liệu, phân quyền, thực đơn và bàn QR đã được kết nối.</p>
-    </div>
-    <a asp-action="Menu" class="primary-link">Quản lý thực đơn</a>
-</div>
 
-<section class="stat-grid">
-    <article class="stat-card"><span>Danh mục hoạt động</span><strong>@Model.CategoryCount</strong></article>
-    <article class="stat-card"><span>Món đang quản lý</span><strong>@Model.MenuItemCount</strong></article>
-    <article class="stat-card"><span>Món đang mở bán</span><strong>@Model.AvailableItemCount</strong></article>
-    <article class="stat-card"><span>Tổng số bàn</span><strong>@Model.TableCount</strong></article>
-    <article class="stat-card"><span>Bàn đang phục vụ</span><strong>@Model.ServingTableCount</strong></article>
-    <article class="stat-card"><span>Tài khoản nội bộ</span><strong>@Model.UserCount</strong></article>
-</section>
-
-<section class="content-card mt-4">
-    <h2>Trạng thái module người 1</h2>
-    <div class="check-grid">
-        <span>Database LocalDB</span><strong>Đã cấu hình</strong>
-        <span>Cookie Authentication</span><strong>Đã bật</strong>
-        <span>ADMIN / CASHIER / KITCHEN</span><strong>Đã seed</strong>
-        <span>Danh mục / món / bàn QR</span><strong>Sẵn sàng</strong>
+<section class="dashboard-shell">
+    <div class="dashboard-heading">
+        <div>
+            <p class="eyebrow">F0-F2 FOUNDATION</p>
+            <h1>Tổng quan vận hành</h1>
+            <p>Theo dõi doanh thu, kho món trong ngày, feedback và trạng thái vận hành.</p>
+        </div>
+        <div class="dashboard-actions">
+            <a asp-action="ExportRevenue" class="primary-link action-export">Xuất Excel hôm nay</a>
+            <a asp-action="Inventory" class="primary-link action-inventory">Kho hàng</a>
+        </div>
     </div>
+
+    <section class="dashboard-kpis">
+        <article class="dashboard-kpi">
+            <span class="kpi-icon kpi-money" aria-hidden="true"></span>
+            <div>
+                <span>Doanh thu hôm nay</span>
+                <strong>@Model.TodayRevenue.ToString("N0") đ</strong>
+            </div>
+        </article>
+        <article class="dashboard-kpi">
+            <span class="kpi-icon kpi-bill" aria-hidden="true"></span>
+            <div>
+                <span>Bill đã thanh toán</span>
+                <strong>@Model.PaidBillCount</strong>
+            </div>
+        </article>
+        <article class="dashboard-kpi">
+            <span class="kpi-icon kpi-star" aria-hidden="true"></span>
+            <div>
+                <span>Feedback hôm nay</span>
+                <strong>@Model.NewFeedbackCount</strong>
+                <small>0 / 5 stars</small>
+            </div>
+        </article>
+        <article class="dashboard-kpi">
+            <span class="kpi-icon kpi-table" aria-hidden="true"></span>
+            <div>
+                <span>Tình trạng bàn phục vụ</span>
+                <strong>@Model.ServingTableCount / @Model.TableCount</strong>
+                <small>bàn đang phục vụ</small>
+            </div>
+        </article>
+    </section>
+
+    <section class="dashboard-grid">
+        <article class="dashboard-card revenue-card">
+            <h2>Diễn biến doanh thu theo giờ hôm nay</h2>
+            <div class="bar-chart" aria-label="Doanh thu theo giờ hôm nay">
+                <div class="bar-axis">
+                    <span>250,000</span>
+                    <span>200,000</span>
+                    <span>150,000</span>
+                    <span>100,000</span>
+                    <span>50,000</span>
+                    <span>0</span>
+                </div>
+                <div class="bar-plot">
+                    @foreach (var item in Model.HourlyRevenue)
+                    {
+                        var percent = Math.Max(2m, Math.Min(100m, item.Revenue * 100m / maxRevenue));
+                        <div class="bar-slot">
+                            <div class="bar-value" style="height:@percent.ToString("0.##", CultureInfo.InvariantCulture)%"></div>
+                            <span>@item.HourLabel</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        </article>
+
+        <article class="dashboard-card menu-share-card">
+            <h2>Phân bổ thực đơn theo danh mục</h2>
+            <div class="donut-layout">
+                <div class="donut-chart" style="background:@donutStyle">
+                    <div>
+                        <strong>@totalCategoryItems</strong>
+                        <span>Tổng số món</span>
+                    </div>
+                </div>
+                <div class="donut-legend">
+                    @foreach (var item in legends)
+                    {
+                        <span><i style="background:@item.Color"></i>@item.Name <strong>@item.Count món</strong></span>
+                    }
+                </div>
+            </div>
+        </article>
+
+        <article class="dashboard-card sellers-card">
+            <h2>Món bán chạy nhất hôm nay</h2>
+            @if (Model.BestSellers.Count == 0)
+            {
+                <p class="muted">Chưa có bill thanh toán hôm nay.</p>
+            }
+            else
+            {
+                <table class="dashboard-table">
+                    <thead>
+                        <tr>
+                            <th>Món</th>
+                            <th>SL</th>
+                            <th>Doanh thu</th>
+                            <th>Xếp hạng</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @for (var index = 0; index < Model.BestSellers.Count; index++)
+                    {
+                        var item = Model.BestSellers[index];
+                        <tr>
+                            <td>
+                                <div class="seller-info">
+                                    @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl" alt="@item.ItemName" />
+                                    }
+                                    else
+                                    {
+                                        <span class="seller-fallback">@item.ItemName[..1].ToUpperInvariant()</span>
+                                    }
+                                    <strong>@item.ItemName</strong>
+                                </div>
+                            </td>
+                            <td>@item.QuantitySold</td>
+                            <td>@item.Revenue.ToString("N0") đ</td>
+                            <td>@(index + 1)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </article>
+
+        <article class="dashboard-card stock-card">
+            <h2>Tình trạng kho hàng</h2>
+            <div class="stock-summary">
+                <span class="stock-check @(stockIsHealthy ? "is-good" : "is-warning")" aria-hidden="true"></span>
+                <div>
+                    <strong>@(stockIsHealthy ? "Tất cả các món đều đủ hàng!" : "Có món cần kiểm tra kho")</strong>
+                    <p>Trạng thái: @(stockIsHealthy ? "Tốt." : "Cần bổ sung/chỉnh số lượng.")</p>
+                </div>
+                <div class="stock-numbers">
+                    <div>
+                        <strong>@Model.LowStockCount</strong>
+                        <span>Món sắp hết</span>
+                    </div>
+                    <div>
+                        <strong>@Model.OutOfStockCount</strong>
+                        <span>Món đã hết</span>
+                    </div>
+                </div>
+            </div>
+
+            @if (Model.StockWarnings.Count > 0)
+            {
+                <div class="stock-warning-list">
+                    @foreach (var item in Model.StockWarnings)
+                    {
+                        <span>@item.ItemName: <strong>@item.RemainingQuantity</strong></span>
+                    }
+                </div>
+            }
+        </article>
+    </section>
 </section>

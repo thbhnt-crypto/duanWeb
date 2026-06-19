@@ -1,0 +1,56 @@
+@model IReadOnlyList<DuAnWeb.Models.Dtos.AdminFeedbackDto>
+
+@{
+    ViewData["Title"] = "Feedback";
+    Layout = "_AdminLayout";
+}
+
+<div class="page-heading">
+    <div>
+        <p class="eyebrow">CUSTOMER FEEDBACK</p>
+        <h1>Feedback khách hàng</h1>
+        <p>Xem đánh giá khách gửi sau khi bill đã thanh toán.</p>
+    </div>
+</div>
+
+<section class="content-card">
+    @if (Model.Count == 0)
+    {
+        <p class="muted">Chưa có feedback nào.</p>
+    }
+    else
+    {
+        <table class="admin-table simple">
+            <thead>
+                <tr>
+                    <th>Thời gian</th>
+                    <th>Bàn / Bill</th>
+                    <th>Khách</th>
+                    <th>Rating</th>
+                    <th>Góp ý</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td>@item.CreatedAt.ToString("HH:mm dd/MM/yyyy")</td>
+                    <td>
+                        <strong>@item.TableName</strong>
+                        <div class="muted">@item.BillCode</div>
+                    </td>
+                    <td>
+                        <strong>@(string.IsNullOrWhiteSpace(item.CustomerName) ? "Khách hàng" : item.CustomerName)</strong>
+                        @if (!string.IsNullOrWhiteSpace(item.CustomerPhone))
+                        {
+                            <div class="muted">@item.CustomerPhone</div>
+                        }
+                    </td>
+                    <td><span class="status-pill active">@(item.Rating?.ToString() ?? "-") sao</span></td>
+                    <td>@item.Comment</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</section>

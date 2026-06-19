@@ -1,0 +1,36 @@
+@model DuAnWeb.Models.ViewModels.Customer.CheckoutCompleteViewModel
+
+@{
+    ViewData["Title"] = "Đã thanh toán";
+    ViewData["CustomerTableName"] = Model.TableName;
+    Layout = "_CustomerLayout";
+}
+
+<section class="customer-page checkout-complete">
+    <article class="customer-card">
+        <p class="eyebrow">CẢM ƠN QUÝ KHÁCH</p>
+        <h2>Đơn của @Model.TableName đã thanh toán</h2>
+        <p>Bill @Model.BillCode</p>
+        <div class="bill-summary compact">
+            <div class="bill-row total">
+                <span>Tổng cộng</span>
+                <span>@Model.FinalAmount.ToString("N0") đ</span>
+            </div>
+            @if (Model.PaidAt.HasValue)
+            {
+                <div class="payment-status">Thanh toán lúc @Model.PaidAt.Value.ToString("HH:mm dd/MM/yyyy")</div>
+            }
+        </div>
+
+        @if (Model.FeedbackToken.HasValue)
+        {
+            <a class="btn-primary" asp-controller="Feedback" asp-action="Index" asp-route-token="@Model.FeedbackToken">
+                Gửi feedback
+            </a>
+        }
+        else
+        {
+            <div class="payment-status">Feedback hiện chưa khả dụng.</div>
+        }
+    </article>
+</section>

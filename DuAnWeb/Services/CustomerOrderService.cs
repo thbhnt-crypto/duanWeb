@@ -28,7 +28,9 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
             QrToken = table.QrToken.ToString(),
             SessionId = ToIntSessionId(session.SessionId),
             Categories = GetCategories(menuItems),
-            MenuItems = menuItems
+            MenuItems = menuItems,
+            CustomerName = session.CustomerNameSnapshot,
+            CustomerPhone = session.CustomerPhoneSnapshot
         };
     }
 
@@ -67,7 +69,9 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
             QrToken = table.QrToken.ToString(),
             SessionId = ToIntSessionId(session.SessionId),
             Categories = GetCategories(menuItems),
-            MenuItems = menuItems
+            MenuItems = menuItems,
+            CustomerName = session.CustomerNameSnapshot,
+            CustomerPhone = session.CustomerPhoneSnapshot
         };
     }
 
@@ -436,7 +440,9 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
             Orders = session.Orders
                 .OrderBy(order => order.OrderedAt)
                 .Select(ToOrderViewModel)
-                .ToList()
+                .ToList(),
+            CustomerName = session.CustomerNameSnapshot,
+            CustomerPhone = session.CustomerPhoneSnapshot
         };
     }
 
@@ -475,4 +481,64 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
 
     private static int ToIntSessionId(long value)
         => value > int.MaxValue ? int.MaxValue : (int)value;
+
+    public CustomerProfile? GetCustomerByPhone(string phone)
+    {
+        if (string.IsNullOrWhiteSpace(phone)) return null;
+        return db.CustomerProfiles.FirstOrDefault(c => c.PhoneNumber == phone && c.IsActive);
+    }
+
+    public CustomerHomeViewModel? IdentifyAndOpenMenu(string? qrToken, string phone, string name)
+    {
+        var table = FindActiveTable(qrToken);
+        if (table == null)
+        {
+            return null;
+        }
+
+        var session = GetOrCreateOpenSession(table);
+
+        var customer = db.CustomerProfiles.FirstOrDefault(c => c.PhoneNumber == phone);
+        if (customer == null)
+        {
+            customer = new CustomerProfile
+            {
+                PhoneNumber = phone,
+                DisplayName = name,
+                CreatedAt = DateTime.Now,
+                LastSeenAt = DateTime.Now
+            };
+            db.CustomerProfiles.Add(customer);
+            db.SaveChanges();
+        }
+        else
+        {
+            customer.LastSeenAt = DateTime.Now;
+            if (!string.IsNullOrWhiteSpace(name) && customer.DisplayName != name)
+            {
+                customer.DisplayName = name;
+                customer.UpdatedAt = DateTime.Now;
+            }
+            db.SaveChanges();
+        }
+
+        session.CustomerId = customer.CustomerId;
+        session.CustomerPhoneSnapshot = customer.PhoneNumber;
+        session.CustomerNameSnapshot = customer.DisplayName;
+        session.UpdatedAt = DateTime.Now;
+        db.SaveChanges();
+
+        var menuItems = GetAvailableMenuItems();
+        return new CustomerHomeViewModel
+        {
+            TableId = table.TableId,
+            TableName = table.TableName,
+            QrToken = table.QrToken.ToString(),
+            SessionId = ToIntSessionId(session.SessionId),
+            Categories = GetCategories(menuItems),
+            MenuItems = menuItems,
+            CustomerName = customer.DisplayName,
+            CustomerPhone = customer.PhoneNumber
+        };
+    }
 }

@@ -8,6 +8,7 @@ public class MenuItem
     public string? Description { get; set; }
     public decimal Price { get; set; }
     public string? ImageUrl { get; set; }
+    public int DefaultDailyQuantity { get; set; } = 30;
     public bool IsAvailable { get; set; } = true;
     public bool IsActive { get; set; } = true;
     public bool IsDeleted { get; set; }
@@ -19,4 +20,5 @@ public class MenuItem
     public MenuCategory Category { get; set; } = null!;
     public User? AvailabilityChangedByUser { get; set; }
     public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
+    public ICollection<DailyMenuStock> DailyStocks { get; set; } = new List<DailyMenuStock>();
 }

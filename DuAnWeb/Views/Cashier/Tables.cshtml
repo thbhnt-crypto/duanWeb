@@ -3,35 +3,39 @@
 @{
     ViewData["Title"] = "Bàn thu ngân";
     Layout = "_InternalLayout";
+    var activeTables = Model.Tables.Where(table => table.SessionId.HasValue).ToList();
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/cashier.css" asp-append-version="true" />
 }
 
-<section class="cashier-page" data-auto-refresh-seconds="10">
-    <header class="cashier-header">
+<section class="cashier-page cashier-live-page" data-auto-refresh-seconds="10">
+    <header class="cashier-live-header">
         <div>
-            <p class="cashier-eyebrow">Cashier Console</p>
-            <h1>Danh sách bàn</h1>
-            <p>Theo dõi bàn đang phục vụ và bill cần thanh toán.</p>
+            <p class="cashier-eyebrow">BẢNG ĐIỀU KHIỂN THU NGÂN</p>
+            <h1>Trạng thái bàn trực tiếp</h1>
+            <p>Tóm tắt nhanh bàn đang phục vụ, yêu cầu thanh toán và tình trạng từng bàn.</p>
         </div>
-        <div class="cashier-stats">
-            <div>
-                <strong>@Model.ServingCount</strong>
-                <span>Bàn đang phục vụ</span>
-            </div>
-            <div>
-                <strong>@Model.PaymentRequestedCount</strong>
-                <span>Yêu cầu thanh toán</span>
-            </div>
+        <div class="live-summary-cards">
+            <article class="live-summary-card serving">
+                <span class="summary-icon table-icon"></span>
+                <div>
+                    <strong>@Model.ServingCount</strong>
+                    <span>Bàn đang phục vụ</span>
+                    <div class="summary-progress"><i style="width:@(Model.TableCount == 0 ? 0 : Model.ServingCount * 100 / Model.TableCount)%"></i></div>
+                    <small>@Model.ServingCount / @Model.TableCount</small>
+                </div>
+            </article>
+            <article class="live-summary-card requested">
+                <span class="summary-icon receipt-icon"></span>
+                <div>
+                    <strong>@Model.PaymentRequestedCount</strong>
+                    <span>Yêu cầu thanh toán</span>
+                </div>
+            </article>
         </div>
     </header>
-
-    <div class="cashier-toolbar">
-        <span>Cập nhật lúc @Model.UpdatedAt.ToString("HH:mm")</span>
-        <a asp-controller="Cashier" asp-action="Tables">Tải lại</a>
-    </div>
 
     @if (TempData["Success"] is string success)
     {
@@ -42,54 +46,130 @@
         <div class="cashier-alert error">@error</div>
     }
 
-    <div class="cashier-grid">
-        @foreach (var table in Model.Tables)
-        {
-            var hasSession = table.SessionId.HasValue;
-            <article class="table-card @(hasSession ? "is-serving" : "is-empty")">
-                <header>
-                    <div>
-                        <h2>@table.TableName</h2>
-                        <p>@table.TableCode</p>
-                    </div>
-                    <span>@table.Status</span>
-                </header>
+    <div class="cashier-live-layout">
+        <section class="active-tables-panel">
+            <div class="live-section-heading">
+                <div>
+                    <h2>Bàn đang hoạt động</h2>
+                    <p>Khu vực bàn đang hoạt động</p>
+                </div>
+            </div>
 
-                @if (hasSession)
+            @if (activeTables.Count == 0)
+            {
+                <article class="active-table-empty">
+                    <span class="table-icon large"></span>
+                    <strong>Chưa có bàn đang phục vụ</strong>
+                    <p>Khi khách quét QR và gọi món, bàn sẽ xuất hiện ở đây.</p>
+                </article>
+            }
+            else
+            {
+                <div class="active-table-list">
+                    @foreach (var table in activeTables)
+                    {
+                        var openedHours = table.OpenedAt.HasValue
+                            ? Math.Max(0, (int)(DateTime.Now - table.OpenedAt.Value).TotalHours)
+                            : 0;
+                        var isPaymentRequested = string.Equals(table.PaymentStatus, "PAYMENT_REQUESTED", StringComparison.OrdinalIgnoreCase);
+                        var confirmMessage = (table.TotalAmount > 0 || table.OrderCount > 0)
+                            ? $"Bàn này đang có đơn hàng hoặc hóa đơn chưa thanh toán ({table.TotalAmount.ToString("N0")} đ). Bạn có chắc chắn muốn ĐÓNG PHIÊN (dọn bàn) thủ công không? Việc này sẽ hủy hóa đơn chưa thanh toán."
+                            : "Bạn có chắc chắn muốn đóng phiên hoạt động của bàn này?";
+
+                        <article class="active-table-card @(isPaymentRequested ? "needs-payment" : "")">
+                            <header>
+                                <div>
+                                    <h3>@table.TableName <span>(@table.TableCode)</span></h3>
+                                    <p>Phiên: @(table.SessionCode ?? "--")</p>
+                                </div>
+                                @if (isPaymentRequested)
+                                {
+                                    <span class="payment-badge">Yêu cầu</span>
+                                }
+                            </header>
+
+                            <div class="active-table-meta">
+                                <span>Thời gian: <strong>@openedHours giờ</strong></span>
+                                <span>Tổng tiền: <strong>@table.TotalAmount.ToString("N0") đ</strong></span>
+                            </div>
+
+                            <div class="active-table-counts">
+                                <div><strong>@table.OrderCount</strong><span>Đơn hàng</span></div>
+                                <div><strong>@table.PreparingItemCount</strong><span>Đang chuẩn bị</span></div>
+                                <div><strong>@table.DoneItemCount</strong><span>Hoàn tất</span></div>
+                            </div>
+
+                            <div class="active-table-actions">
+                                <a class="cashier-primary outline" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId">Xem bill</a>
+                                <form asp-controller="Cashier" asp-action="ForceCloseSession" asp-route-sessionId="@table.SessionId" method="post"
+                                      onsubmit="return confirm('@confirmMessage');">
+                                    <button type="submit" class="cashier-secondary danger-outline">Đóng phiên</button>
+                                </form>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <section class="table-control-panel">
+            <div class="live-section-heading control-heading">
+                <div>
+                    <h2>Trạng thái & điều khiển</h2>
+                </div>
+                <div class="control-actions">
+                    <a class="reload-button" asp-controller="Cashier" asp-action="Tables">Tải lại</a>
+                    <span>Cập nhật lúc: @Model.UpdatedAt.ToString("HH:mm")</span>
+                </div>
+            </div>
+
+            <div class="table-filter-tabs" role="group" aria-label="Lọc trạng thái bàn">
+                <button type="button" class="is-active" data-table-filter="all">Tất cả</button>
+                <button type="button" data-table-filter="empty">Trống</button>
+                <button type="button" data-table-filter="serving">Phục vụ</button>
+                <button type="button" data-table-filter="requested">
+                    Yêu cầu
+                    @if (Model.PaymentRequestedCount > 0)
+                    {
+                        <span class="badge-requested">@Model.PaymentRequestedCount</span>
+                    }
+                </button>
+            </div>
+
+            <div class="table-map-grid">
+                @foreach (var table in Model.Tables)
                 {
-                    <dl>
-                        <div>
-                            <dt>Session</dt>
-                            <dd>@table.SessionCode</dd>
+                    var hasSession = table.SessionId.HasValue;
+                    var isPaymentRequested = string.Equals(table.PaymentStatus, "PAYMENT_REQUESTED", StringComparison.OrdinalIgnoreCase);
+                    var state = isPaymentRequested ? "requested" : hasSession ? "serving" : "empty";
+                    var tileClass = state switch
+                    {
+                        "requested" => "is-requested",
+                        "serving" => "is-serving",
+                        _ => "is-empty"
+                    };
+
+                    if (hasSession)
+                    {
+                        <a class="table-map-tile @tileClass" data-table-state="@state" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId" title="Xem bill @table.TableName">
+                            <span class="chair-icon"></span>
+                            <strong>@table.TableCode.Replace("T", "")</strong>
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="table-map-tile @tileClass" data-table-state="@state" title="@table.TableName đang trống">
+                            <span class="chair-icon"></span>
+                            <strong>@table.TableCode.Replace("T", "")</strong>
                         </div>
-                        <div>
-                            <dt>Order</dt>
-                            <dd>@table.OrderCount</dd>
-                        </div>
-                        <div>
-                            <dt>Đang chuẩn bị</dt>
-                            <dd>@table.PreparingItemCount</dd>
-                        </div>
-                        <div>
-                            <dt>Đã xong</dt>
-                            <dd>@table.DoneItemCount</dd>
-                        </div>
-                        <div>
-                            <dt>Tổng tiền</dt>
-                            <dd>@table.TotalAmount.ToString("N0") đ</dd>
-                        </div>
-                    </dl>
-                    <a class="cashier-primary" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId">Xem bill</a>
+                    }
                 }
-                else
-                {
-                    <p class="table-empty">Chưa có session đang phục vụ.</p>
-                }
-            </article>
-        }
+            </div>
+        </section>
     </div>
 </section>
 
 @section Scripts {
     <script src="~/js/internal-auto-refresh.js" asp-append-version="true"></script>
+    <script src="~/js/cashier-tables.js" asp-append-version="true"></script>
 }
