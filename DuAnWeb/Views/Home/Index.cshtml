@@ -1,27 +1,264 @@
 @{
+    Layout = null;
     ViewData["Title"] = "OrderQR Restaurant";
+    const string tableOneToken = "00000000-0000-0000-0000-000000000001";
 }
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="icon" type="image/x-icon" href="~/favicon.ico" />
+    <link rel="stylesheet" href="~/css/home-landing.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="page-shell">
+        <section class="landing-hero" id="top">
+            <div class="hero-bg" aria-hidden="true">
+                <img class="bg-food bg-food-left" src="~/images/menu/lau-bo-my-nam.jpg" alt="" />
+                <img class="bg-food bg-food-right" src="~/images/menu/tom-su-nuong-bo-toi.jpg" alt="" />
+                <canvas class="food-particle-canvas" data-food-particles></canvas>
+                <div class="glass-wash"></div>
+                <div class="light-stream stream-one"></div>
+                <div class="light-stream stream-two"></div>
+            </div>
 
-<section class="py-5">
-    <p class="text-uppercase fw-bold text-danger small">OrderQR Restaurant</p>
-    <h1 class="display-5 fw-bold">Hệ thống gọi món QR, bếp và thu ngân.</h1>
-    <p class="lead">Dự án MVC đã gộp nền tảng quản trị, khách hàng gọi món, Kitchen Display System, thu ngân và feedback sau thanh toán.</p>
+            <header class="topbar">
+                <a class="brand" href="#top" aria-label="OrderQR Restaurant">
+                    <span class="brand-qr" aria-hidden="true">
+                        <i></i><i></i><i></i><i></i>
+                        <i></i><i></i><i></i><i></i>
+                        <i></i><i></i><i></i><i></i>
+                    </span>
+                    <span>
+                        <strong>OrderQR</strong>
+                        <small>Restaurant</small>
+                    </span>
+                </a>
 
-    @if (User.Identity?.IsAuthenticated == true)
-    {
-        <div class="alert alert-success">
-            Đang đăng nhập: <strong>@(User.FindFirst("fullName")?.Value ?? User.Identity.Name)</strong>
-        </div>
-    }
+                <nav class="nav-links" aria-label="Điều hướng trang chủ">
+                    <a class="active" href="#top">Trang chủ</a>
+                    <a href="#features">Tính năng</a>
+                    <a href="#pricing">Bảng giá</a>
+                    <a href="#solution">Giải pháp</a>
+                    <a href="#contact">Liên hệ</a>
+                </nav>
 
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-controller="Account" asp-action="Login" class="btn btn-dark">Đăng nhập nội bộ</a>
-        <a asp-controller="Customer" asp-action="Index" asp-route-qrToken="00000000-0000-0000-0000-000000000001" class="btn btn-danger">Mở QR Bàn 01</a>
-        <a asp-controller="Kitchen" asp-action="Orders" class="btn btn-outline-dark">Kitchen</a>
-        <a asp-controller="Cashier" asp-action="Tables" class="btn btn-outline-dark">Cashier</a>
-        @if (User.IsInRole("ADMIN"))
-        {
-            <a asp-controller="Admin" asp-action="Dashboard" class="btn btn-outline-dark">Admin</a>
-        }
+                <div class="top-actions">
+                    <a class="btn btn-ghost" asp-controller="Account" asp-action="Login">Đăng nhập nội bộ</a>
+                    <a class="btn btn-red" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@tableOneToken">Mở QR Bàn 01</a>
+                </div>
+            </header>
+
+            <div class="hero-grid">
+                <div class="hero-copy">
+                    <div class="solution-pill">
+                        <span>★</span>
+                        <strong>GIẢI PHÁP TOÀN DIỆN CHO NHÀ HÀNG</strong>
+                    </div>
+                    <h1><span>OrderQR</span> Restaurant</h1>
+                    <p class="hero-lead">Gọi món bằng QR, vận hành bếp và thu ngân trong một hệ thống.</p>
+
+                    <div class="quick-benefits">
+                        <article>
+                            <span class="mini-icon qr-mini"></span>
+                            <div>
+                                <strong>Gọi món nhanh</strong>
+                                <small>Chỉ với một lần quét</small>
+                            </div>
+                        </article>
+                        <article>
+                            <span class="mini-icon chef-mini"></span>
+                            <div>
+                                <strong>Bếp xử lý thông minh</strong>
+                                <small>Hiển thị trực quan</small>
+                            </div>
+                        </article>
+                        <article>
+                            <span class="mini-icon chart-mini"></span>
+                            <div>
+                                <strong>Quản trị hiệu quả</strong>
+                                <small>Báo cáo theo thời gian thực</small>
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="hero-actions">
+                        <a class="btn btn-red btn-large" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@tableOneToken">
+                            <span class="button-qr"></span>
+                            Mở QR Bàn 01
+                        </a>
+                        <a class="btn btn-ghost btn-large" asp-controller="Account" asp-action="Login">
+                            <span class="lock-icon"></span>
+                            Đăng nhập nội bộ
+                        </a>
+                    </div>
+                </div>
+
+                <div class="product-stage" data-stage>
+                    <svg class="flow-svg" viewBox="0 0 760 560" aria-hidden="true">
+                        <path class="flow-path path-a" d="M140 330 C210 190, 310 160, 405 215 S535 255, 610 130"></path>
+                        <path class="flow-path path-b" d="M245 395 C340 500, 470 500, 555 410"></path>
+                        <circle class="flow-dot dot-a" cx="140" cy="330" r="5"></circle>
+                        <circle class="flow-dot dot-b" cx="405" cy="215" r="5"></circle>
+                        <circle class="flow-dot dot-c" cx="610" cy="130" r="5"></circle>
+                        <circle class="flow-dot dot-d" cx="555" cy="410" r="5"></circle>
+                    </svg>
+
+                    <a class="qr-stand" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@tableOneToken" aria-label="Mở giao diện gọi món Bàn 01">
+                        <span class="stand-card">
+                            <img src="~/qrcodes/table-T01.png" alt="QR Bàn 01" />
+                            <span>Quét mã để gọi món</span>
+                            <small>OrderQR</small>
+                        </span>
+                    </a>
+
+                    <div class="phone-mockup" data-phone>
+                        <div class="phone-frame">
+                            <div class="phone-notch"></div>
+                            <div class="phone-screen">
+                                <div class="phone-panel is-active" data-phone-panel="0">
+                                    <div class="phone-header">
+                                        <span>Nhà hàng OrderQR</span>
+                                        <strong>Bàn 01</strong>
+                                        <em>OrderQR</em>
+                                    </div>
+                                    <div class="phone-card intro-card">
+                                        <small>ORDERQR RESTAURANT</small>
+                                        <h3>Chọn món tại Bàn 01</h3>
+                                        <p>Đơn sau khi gửi sẽ vào bếp và hiển thị trên màn Kitchen.</p>
+                                    </div>
+                                    <div class="phone-controls">
+                                        <span>Tìm món...</span>
+                                        <span>Tất cả danh mục</span>
+                                    </div>
+                                    <div class="dish-card">
+                                        <img src="~/images/menu/lau-bo-my-nam.jpg" alt="Lẩu bò Mỹ nhúng nấm" />
+                                        <div>
+                                            <strong>Lẩu bò Mỹ nhúng nấm</strong>
+                                            <p>Bò Mỹ thái lát, nấm kim châm</p>
+                                            <b>289,000 đ</b>
+                                        </div>
+                                        <button type="button" tabindex="-1">+</button>
+                                    </div>
+                                    <div class="dish-card">
+                                        <img src="~/images/menu/lau-ga-la-e.jpg" alt="Lẩu gà lá é Đà Lạt" />
+                                        <div>
+                                            <strong>Lẩu gà lá é Đà Lạt</strong>
+                                            <p>Gà mềm, nước dùng thơm lá é</p>
+                                            <b>249,000 đ</b>
+                                        </div>
+                                        <button type="button" tabindex="-1">+</button>
+                                    </div>
+                                </div>
+
+                                <div class="phone-panel" data-phone-panel="1">
+                                    <div class="phone-header">
+                                        <span>Giỏ hàng</span>
+                                        <strong>Bàn 01</strong>
+                                        <em>3 món</em>
+                                    </div>
+                                    <div class="cart-preview">
+                                        <h3>Sẵn sàng gửi bếp</h3>
+                                        <div><span>Lẩu bò Mỹ nhúng nấm</span><strong>x2</strong></div>
+                                        <div><span>Trà đào cam sả</span><strong>x1</strong></div>
+                                        <div><span>Nước cam tươi</span><strong>x1</strong></div>
+                                        <footer><span>Tạm tính</span><strong>638,000 đ</strong></footer>
+                                    </div>
+                                    <button class="phone-cta" type="button" tabindex="-1">Gửi món vào bếp</button>
+                                </div>
+
+                                <div class="phone-panel" data-phone-panel="2">
+                                    <div class="phone-header">
+                                        <span>Hóa đơn</span>
+                                        <strong>Bàn 01</strong>
+                                        <em>UNPAID</em>
+                                    </div>
+                                    <div class="bill-preview">
+                                        <h3>Yêu cầu thanh toán</h3>
+                                        <div><span>Tạm tính</span><strong>638,000 đ</strong></div>
+                                        <div><span>Phí dịch vụ</span><strong>31,900 đ</strong></div>
+                                        <div><span>Thuế</span><strong>0 đ</strong></div>
+                                        <footer><span>Tổng cộng</span><strong>669,900 đ</strong></footer>
+                                    </div>
+                                    <button class="phone-cta green" type="button" tabindex="-1">Gọi thu ngân</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="system-strip" id="features">
+                <div class="strip-heading">
+                    <h2>Một hệ thống - Vận hành trơn tru</h2>
+                    <p>Tối ưu trải nghiệm cho khách hàng và hiệu suất cho nhà hàng</p>
+                </div>
+                <div class="feature-grid">
+                    <article class="feature-card customer">
+                        <img src="~/qrcodes/table-T01.png" alt="Mã QR gọi món" />
+                        <div>
+                            <h3>Khách hàng</h3>
+                            <p>Quét QR, gọi món nhanh chóng</p>
+                            <p>Menu trực quan, dễ chọn món</p>
+                            <p>Theo dõi lịch sử và hóa đơn</p>
+                        </div>
+                        <a class="feature-link" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@tableOneToken" aria-label="Mở giao diện khách hàng">→</a>
+                    </article>
+                    <article class="feature-card kitchen">
+                        <img src="~/images/menu/ga-dui-teriyaki.jpg" alt="Giao diện bếp" />
+                        <div>
+                            <h3>Bếp</h3>
+                            <p>Nhận đơn tức thì</p>
+                            <p>Hiển thị rõ ràng theo trạng thái</p>
+                            <p>Giảm sai sót, tối ưu thời gian</p>
+                        </div>
+                        <a class="feature-link" asp-controller="Kitchen" asp-action="Orders" aria-label="Mở giao diện bếp">→</a>
+                    </article>
+                    <article class="feature-card cashier">
+                        <img src="~/images/menu/tra-dao-cam-sa.jpg" alt="Giao diện thu ngân" />
+                        <div>
+                            <h3>Thu ngân</h3>
+                            <p>Quản lý bàn trực quan</p>
+                            <p>Tính tiền nhanh, chính xác</p>
+                            <p>Hỗ trợ nhiều phương thức thanh toán</p>
+                        </div>
+                        <a class="feature-link" asp-controller="Cashier" asp-action="Tables" aria-label="Mở giao diện thu ngân">→</a>
+                    </article>
+                    <article class="feature-card admin">
+                        <img src="~/images/menu/trai-cay-theo-mua.jpg" alt="Giao diện quản trị" />
+                        <div>
+                            <h3>Admin</h3>
+                            <p>Báo cáo doanh thu realtime</p>
+                            <p>Quản lý menu và kho hàng</p>
+                            <p>Phân quyền linh hoạt</p>
+                        </div>
+                        <a class="feature-link" asp-controller="Admin" asp-action="Dashboard" aria-label="Mở giao diện quản trị">→</a>
+                    </article>
+                </div>
+            </div>
+        </section>
     </div>
-</section>
+
+    <section class="below-demo" id="solution">
+        <div class="demo-copy">
+            <p>INTERACTIVE PREVIEW</p>
+            <h2>Luồng demo có thể bấm thử</h2>
+            <span>Chọn từng bước để xem điện thoại đổi trạng thái theo luồng phục vụ.</span>
+        </div>
+        <div class="step-tabs" role="tablist" aria-label="Luồng demo">
+            <button class="is-active" type="button" data-step="0">Quét QR</button>
+            <button type="button" data-step="1">Gửi món</button>
+            <button type="button" data-step="2">Thanh toán</button>
+        </div>
+    </section>
+
+    <footer class="footer" id="contact">
+        <span>© 2026 OrderQR Restaurant</span>
+        <a href="#top">Lên đầu trang</a>
+    </footer>
+
+    <script src="~/js/home-landing.js" asp-append-version="true"></script>
+</body>
+</html>
