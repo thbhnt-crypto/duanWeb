@@ -10,6 +10,51 @@ namespace DuAnWeb.Services;
 
 public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderService
 {
+    public CustomerQrInfo? GetQrInfo(string? qrToken)
+    {
+        var table = FindActiveTable(qrToken);
+        return table == null
+            ? null
+            : new CustomerQrInfo
+            {
+                TableId = table.TableId,
+                TableName = table.TableName,
+                QrToken = table.QrToken.ToString()
+            };
+    }
+
+    public CustomerTableAccessResult ValidateTableAccess(string? qrToken, string phone)
+    {
+        var table = FindActiveTable(qrToken);
+        if (table == null)
+        {
+            return new CustomerTableAccessResult
+            {
+                Success = false,
+                Message = "QR không hợp lệ hoặc bàn đã ngừng hoạt động."
+            };
+        }
+
+        var normalizedPhone = phone.Trim();
+        var sessionPhone = db.DiningSessions
+            .AsNoTracking()
+            .Where(session => session.TableId == table.TableId && session.ClosedAt == null)
+            .Select(session => session.CustomerPhoneSnapshot)
+            .FirstOrDefault();
+
+        if (!string.IsNullOrWhiteSpace(sessionPhone)
+            && !string.Equals(sessionPhone.Trim(), normalizedPhone, StringComparison.OrdinalIgnoreCase))
+        {
+            return new CustomerTableAccessResult
+            {
+                Success = false,
+                Message = $"Số điện thoại không khớp với phiên đang hoạt động của {table.TableName}. Vui lòng kiểm tra lại đúng bàn của bạn."
+            };
+        }
+
+        return new CustomerTableAccessResult { Success = true };
+    }
+
     public CustomerHomeViewModel? OpenCustomerMenu(string? qrToken)
     {
         var table = FindActiveTable(qrToken);
@@ -192,11 +237,40 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
             return null;
         }
 
+        var paidBills = string.IsNullOrWhiteSpace(session.CustomerPhoneSnapshot)
+            ? new List<CustomerPaidBillSummaryViewModel>()
+            : db.Bills
+                .AsNoTracking()
+                .Include(bill => bill.Session)
+                    .ThenInclude(paidSession => paidSession.Table)
+                .Include(bill => bill.Payment)
+                .Where(bill => bill.PaymentStatus == PaymentStatus.PAID)
+                .Where(bill => bill.Session.CustomerPhoneSnapshot == session.CustomerPhoneSnapshot)
+                .Where(bill => bill.SessionId != session.SessionId)
+                .OrderByDescending(bill => bill.PaidAt ?? bill.Payment!.ConfirmedAt)
+                .Take(10)
+                .AsEnumerable()
+                .Select(bill => new CustomerPaidBillSummaryViewModel
+                {
+                    SessionId = ToIntSessionId(bill.SessionId),
+                    BillCode = bill.BillCode,
+                    TableName = bill.Session.Table.TableName,
+                    PaidAt = bill.PaidAt ?? bill.Payment?.ConfirmedAt ?? bill.UpdatedAt ?? bill.CreatedAt,
+                    FinalAmount = bill.FinalAmount,
+                    PaymentMethod = bill.Payment?.PaymentMethod ?? string.Empty
+                })
+                .ToList();
+
         return new OrderHistoryViewModel
         {
             SessionId = ToIntSessionId(session.SessionId),
             TableName = session.Table.TableName,
             QrToken = session.Table.QrToken.ToString(),
+            IsPaid = session.Bill?.PaymentStatus == PaymentStatus.PAID || session.Bill?.Payment != null,
+            BillCode = session.Bill?.BillCode,
+            PaidAt = session.Bill?.PaidAt ?? session.Bill?.Payment?.ConfirmedAt,
+            FinalAmount = session.Bill?.FinalAmount,
+            PaidBills = paidBills,
             Orders = session.Orders
                 .OrderByDescending(order => order.OrderedAt)
                 .Select(ToOrderViewModel)
@@ -342,8 +416,13 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
     private DiningSession? GetSessionForDisplay(int sessionId)
     {
         return db.DiningSessions
+            .AsNoTracking()
             .Include(session => session.Table)
             .Include(session => session.Bill)
+                .ThenInclude(bill => bill!.Payment)
+                    .ThenInclude(payment => payment!.ConfirmedByUser)
+            .Include(session => session.Bill)
+                .ThenInclude(bill => bill!.CustomerFeedbacks)
             .Include(session => session.Orders)
                 .ThenInclude(order => order.OrderItems)
             .FirstOrDefault(session => session.SessionId == sessionId);
@@ -354,6 +433,10 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
         return db.DiningSessions
             .Include(session => session.Table)
             .Include(session => session.Bill)
+                .ThenInclude(bill => bill!.Payment)
+                    .ThenInclude(payment => payment!.ConfirmedByUser)
+            .Include(session => session.Bill)
+                .ThenInclude(bill => bill!.CustomerFeedbacks)
             .Include(session => session.Orders)
                 .ThenInclude(order => order.OrderItems)
             .Where(session => session.ClosedAt == null);
@@ -429,18 +512,52 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
 
     private static BillViewModel ToBillViewModel(DiningSession session)
     {
+        var orders = session.Orders
+            .OrderBy(order => order.OrderedAt)
+            .Select(ToOrderViewModel)
+            .ToList();
+        var subtotal = orders.Sum(order => order.Total);
+        var money = BillingCalculator.Calculate(subtotal);
+        var bill = session.Bill;
+        var payment = bill?.Payment;
+        var feedback = bill?.CustomerFeedbacks
+            .OrderByDescending(item => item.CreatedAt)
+            .FirstOrDefault();
+        var isPaid = bill?.PaymentStatus == PaymentStatus.PAID || payment != null;
+
         return new BillViewModel
         {
+            BillId = bill?.BillId,
             TableId = session.TableId,
             SessionId = ToIntSessionId(session.SessionId),
             TableName = session.Table.TableName,
+            SessionCode = session.SessionCode,
+            OpenedAt = session.OpenedAt,
             QrToken = session.Table.QrToken.ToString(),
-            PaymentRequested = session.Bill?.PaymentStatus == PaymentStatus.PAYMENT_REQUESTED,
-            RequestedAt = session.Bill?.RequestedAt,
-            Orders = session.Orders
-                .OrderBy(order => order.OrderedAt)
-                .Select(ToOrderViewModel)
-                .ToList(),
+            BillCode = bill?.BillCode ?? $"SESSION-{session.SessionId}",
+            SubtotalAmount = bill?.SubtotalAmount ?? money.SubtotalAmount,
+            ServiceFeeAmount = money.ServiceFeeAmount,
+            TaxAmount = money.TaxAmount,
+            DiscountAmount = bill?.DiscountAmount ?? 0,
+            FinalAmount = bill?.FinalAmount ?? money.FinalAmount,
+            PaymentRequested = bill?.PaymentStatus == PaymentStatus.PAYMENT_REQUESTED,
+            IsPaid = isPaid,
+            RequestedAt = bill?.RequestedAt,
+            PaidAt = bill?.PaidAt ?? payment?.ConfirmedAt,
+            PaymentMethod = payment?.PaymentMethod,
+            PaymentAmount = payment?.Amount,
+            TransactionRef = payment?.TransactionRef,
+            CashierName = payment?.ConfirmedByUser?.FullName,
+            FeedbackToken = bill?.FeedbackToken,
+            FeedbackExpiresAt = bill?.FeedbackExpiresAt,
+            CanSubmitFeedback = isPaid &&
+                bill?.FeedbackToken.HasValue == true &&
+                feedback == null &&
+                (!bill.FeedbackExpiresAt.HasValue || bill.FeedbackExpiresAt.Value >= DateTime.Now),
+            FeedbackRating = feedback?.Rating,
+            FeedbackComment = feedback?.Comment,
+            FeedbackSubmittedAt = feedback?.CreatedAt,
+            Orders = orders,
             CustomerName = session.CustomerNameSnapshot,
             CustomerPhone = session.CustomerPhoneSnapshot
         };
@@ -497,6 +614,12 @@ public class CustomerOrderService(ApplicationDbContext db) : ICustomerOrderServi
         }
 
         var session = GetOrCreateOpenSession(table);
+
+        if (!string.IsNullOrWhiteSpace(session.CustomerPhoneSnapshot)
+            && !string.Equals(session.CustomerPhoneSnapshot.Trim(), phone.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
 
         var customer = db.CustomerProfiles.FirstOrDefault(c => c.PhoneNumber == phone);
         if (customer == null)

@@ -50,13 +50,18 @@
                 <strong>@Model.TodayRevenue.ToString("N0") đ</strong>
             </div>
         </article>
-        <article class="dashboard-kpi">
+        <a class="dashboard-kpi dashboard-kpi-link"
+           asp-controller="Admin"
+           asp-action="PaidBills"
+           asp-route-fromDate="@DateTime.Today.ToString("yyyy-MM-dd")"
+           asp-route-toDate="@DateTime.Today.ToString("yyyy-MM-dd")">
             <span class="kpi-icon kpi-bill" aria-hidden="true"></span>
             <div>
                 <span>Bill đã thanh toán</span>
                 <strong>@Model.PaidBillCount</strong>
+                <small>Bấm để xem chi tiết</small>
             </div>
-        </article>
+        </a>
         <article class="dashboard-kpi">
             <span class="kpi-icon kpi-star" aria-hidden="true"></span>
             <div>

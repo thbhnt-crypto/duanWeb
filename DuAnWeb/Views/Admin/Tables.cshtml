@@ -2,6 +2,7 @@
 @{
     ViewData["Title"] = "Bàn và QR";
     Layout = "_AdminLayout";
+    var qrBaseUrl = ViewData["QrBaseUrl"]?.ToString() ?? "Không xác định";
 }
 <div class="page-heading">
     <div>
@@ -9,6 +10,11 @@
         <h1>Quản lý bàn</h1>
         <p>20 bàn đã được seed với QR token riêng, sẵn sàng cho module khách hàng.</p>
     </div>
+</div>
+
+<div class="alert alert-info">
+    <strong>Địa chỉ QR trên mạng hiện tại:</strong> @qrBaseUrl
+    <span> · Khi đổi Wi-Fi, tải lại trang này để QR nhận IP mới.</span>
 </div>
 
 <section class="table-card-grid">

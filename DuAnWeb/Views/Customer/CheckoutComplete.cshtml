@@ -1,36 +1,194 @@
-@model DuAnWeb.Models.ViewModels.Customer.CheckoutCompleteViewModel
+@model DuAnWeb.Models.ViewModels.Customer.BillViewModel
 
 @{
-    ViewData["Title"] = "Đã thanh toán";
+    ViewData["Title"] = "Bill điện tử";
     ViewData["CustomerTableName"] = Model.TableName;
+    ViewData["CustomerQrToken"] = Model.QrToken;
+    ViewData["CustomerSessionId"] = Model.SessionId;
+    ViewData["CustomerSessionPaid"] = true;
     Layout = "_CustomerLayout";
+
+    var finalAmount = Model.FinalAmount ?? Model.Total;
+    var paymentMethodLabel = Model.PaymentMethod?.ToUpperInvariant() switch
+    {
+        "CASH" => "Tiền mặt",
+        "BANK_TRANSFER" => "Chuyển khoản ngân hàng",
+        "CARD" => "Thẻ ngân hàng",
+        "E_WALLET" => "Ví điện tử",
+        null or "" => "Chưa ghi nhận",
+        _ => Model.PaymentMethod
+    };
 }
 
-<section class="customer-page checkout-complete">
-    <article class="customer-card">
-        <p class="eyebrow">CẢM ƠN QUÝ KHÁCH</p>
-        <h2>Đơn của @Model.TableName đã thanh toán</h2>
-        <p>Bill @Model.BillCode</p>
-        <div class="bill-summary compact">
-            <div class="bill-row total">
-                <span>Tổng cộng</span>
-                <span>@Model.FinalAmount.ToString("N0") đ</span>
-            </div>
-            @if (Model.PaidAt.HasValue)
-            {
-                <div class="payment-status">Thanh toán lúc @Model.PaidAt.Value.ToString("HH:mm dd/MM/yyyy")</div>
-            }
-        </div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/customer-receipt.css" asp-append-version="true" />
+}
 
-        @if (Model.FeedbackToken.HasValue)
+<section class="customer-page electronic-receipt-page">
+    <div class="receipt-page-heading">
+        <div>
+            <p class="eyebrow">ĐÃ THANH TOÁN THÀNH CÔNG</p>
+            <h2>Bill điện tử</h2>
+            <p>Hóa đơn được lưu lại và có thể xem bất cứ lúc nào từ mục Lịch sử hoặc Bill.</p>
+        </div>
+        <button type="button" class="receipt-print-button" onclick="window.print()">In / Lưu PDF</button>
+    </div>
+
+    <article class="electronic-receipt">
+        <header class="receipt-brand">
+            <div>
+                <span class="receipt-logo">CHOPPER</span>
+                <strong>NHÀ HÀNG CHOPPER</strong>
+                <small>OrderQR · Hóa đơn điện tử</small>
+            </div>
+            <span class="receipt-paid-stamp">ĐÃ THANH TOÁN</span>
+        </header>
+
+        <section class="receipt-title">
+            <p>HÓA ĐƠN THANH TOÁN</p>
+            <h1>@Model.BillCode</h1>
+        </section>
+
+        <dl class="receipt-information">
+            <div><dt>Bàn</dt><dd>@Model.TableName</dd></div>
+            <div><dt>Mã phiên</dt><dd>@Model.SessionCode</dd></div>
+            <div><dt>Khách hàng</dt><dd>@(Model.CustomerName ?? "Khách lẻ")</dd></div>
+            @if (!string.IsNullOrWhiteSpace(Model.CustomerPhone))
+            {
+                <div><dt>Số điện thoại</dt><dd>@Model.CustomerPhone</dd></div>
+            }
+            <div><dt>Giờ vào bàn</dt><dd>@Model.OpenedAt.ToString("HH:mm dd/MM/yyyy")</dd></div>
+            <div><dt>Giờ thanh toán</dt><dd>@(Model.PaidAt?.ToString("HH:mm dd/MM/yyyy") ?? "--")</dd></div>
+        </dl>
+
+        <section class="receipt-items" aria-label="Chi tiết món đã gọi">
+            <div class="receipt-item receipt-item-heading">
+                <span>Món</span>
+                <span>SL × Đơn giá</span>
+                <span>Thành tiền</span>
+            </div>
+
+            @foreach (var order in Model.Orders)
+            {
+                <div class="receipt-order-label">
+                    Đơn #@order.OrderId · @order.CreatedAt.ToString("HH:mm dd/MM/yyyy")
+                </div>
+                @foreach (var item in order.Items)
+                {
+                    <div class="receipt-item">
+                        <strong>@item.ItemName</strong>
+                        <span>@item.Quantity × @item.UnitPrice.ToString("N0")</span>
+                        <span>@item.LineTotal.ToString("N0") đ</span>
+                    </div>
+                }
+            }
+        </section>
+
+        <dl class="receipt-totals">
+            <div><dt>Tạm tính</dt><dd>@Model.SubtotalAmount.ToString("N0") đ</dd></div>
+            <div><dt>Phí dịch vụ (5%)</dt><dd>@Model.ServiceFeeAmount.ToString("N0") đ</dd></div>
+            <div><dt>Thuế (8,5%)</dt><dd>@Model.TaxAmount.ToString("N0") đ</dd></div>
+            @if (Model.DiscountAmount > 0)
+            {
+                <div><dt>Giảm giá</dt><dd>-@Model.DiscountAmount.ToString("N0") đ</dd></div>
+            }
+            <div class="receipt-grand-total"><dt>TỔNG THANH TOÁN</dt><dd>@finalAmount.ToString("N0") đ</dd></div>
+        </dl>
+
+        <section class="receipt-payment-detail">
+            <h2>Thông tin thanh toán</h2>
+            <dl>
+                <div><dt>Trạng thái</dt><dd><span class="receipt-success-dot"></span>Đã thanh toán</dd></div>
+                <div><dt>Hình thức</dt><dd>@paymentMethodLabel</dd></div>
+                <div><dt>Số tiền đã nhận</dt><dd>@((Model.PaymentAmount ?? finalAmount).ToString("N0")) đ</dd></div>
+                <div><dt>Thời gian</dt><dd>@(Model.PaidAt?.ToString("HH:mm:ss dd/MM/yyyy") ?? "--")</dd></div>
+                @if (!string.IsNullOrWhiteSpace(Model.TransactionRef))
+                {
+                    <div><dt>Mã giao dịch</dt><dd>@Model.TransactionRef</dd></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.CashierName))
+                {
+                    <div><dt>Thu ngân</dt><dd>@Model.CashierName</dd></div>
+                }
+            </dl>
+        </section>
+
+        <footer class="receipt-footer">
+            <strong>Cảm ơn quý khách!</strong>
+            <span>Hẹn gặp lại tại CHOPPER</span>
+            <small>Bill điện tử: @Model.BillCode</small>
+        </footer>
+    </article>
+
+    <section class="receipt-feedback" id="feedback">
+        @if (TempData["FeedbackSuccess"] is string feedbackSuccess)
         {
-            <a class="btn-primary" asp-controller="Feedback" asp-action="Index" asp-route-token="@Model.FeedbackToken">
-                Gửi feedback
-            </a>
+            <div class="receipt-feedback-success">@feedbackSuccess</div>
+        }
+
+        @if (Model.FeedbackRating.HasValue)
+        {
+            <p class="eyebrow">ĐÁNH GIÁ CỦA BẠN</p>
+            <h2>Cảm ơn bạn đã phản hồi</h2>
+            <div class="submitted-stars" aria-label="@Model.FeedbackRating sao">
+                @for (var star = 1; star <= 5; star++)
+                {
+                    <span class="@(star <= Model.FeedbackRating.Value ? "is-active" : "")">★</span>
+                }
+            </div>
+            <blockquote>@Model.FeedbackComment</blockquote>
+            @if (Model.FeedbackSubmittedAt.HasValue)
+            {
+                <small>Đã gửi lúc @Model.FeedbackSubmittedAt.Value.ToString("HH:mm dd/MM/yyyy")</small>
+            }
+        }
+        else if (Model.CanSubmitFeedback && Model.FeedbackToken.HasValue && Model.BillId.HasValue)
+        {
+            <p class="eyebrow">ĐÁNH GIÁ TRẢI NGHIỆM</p>
+            <h2>Bạn hài lòng đến mức nào?</h2>
+            <p>Chọn số sao và để lại góp ý giúp nhà hàng phục vụ tốt hơn.</p>
+
+            <form asp-controller="Feedback" asp-action="Submit" method="post" class="receipt-feedback-form">
+                <input type="hidden" name="Token" value="@Model.FeedbackToken" />
+                <input type="hidden" name="BillId" value="@Model.BillId" />
+                <input type="hidden" name="BillCode" value="@Model.BillCode" />
+                <input type="hidden" name="TableName" value="@Model.TableName" />
+                <input type="hidden" name="CustomerName" value="@Model.CustomerName" />
+                <input type="hidden" name="CustomerPhone" value="@Model.CustomerPhone" />
+
+                <div class="star-rating" role="radiogroup" aria-label="Chọn số sao đánh giá">
+                    @for (var rating = 5; rating >= 1; rating--)
+                    {
+                        if (rating == 5)
+                        {
+                            <input id="receipt-rating-@rating" type="radio" name="Rating" value="@rating" checked />
+                        }
+                        else
+                        {
+                            <input id="receipt-rating-@rating" type="radio" name="Rating" value="@rating" />
+                        }
+                        <label for="receipt-rating-@rating" title="@rating sao">★</label>
+                    }
+                </div>
+
+                <label for="receipt-feedback-comment">Nhận xét của bạn</label>
+                <textarea id="receipt-feedback-comment"
+                          name="Comment"
+                          maxlength="1000"
+                          required
+                          placeholder="Món ăn, phục vụ hoặc trải nghiệm của bạn..."></textarea>
+                <button type="submit" class="btn-primary">Gửi đánh giá</button>
+                @if (Model.FeedbackExpiresAt.HasValue)
+                {
+                    <small>Có thể đánh giá đến @Model.FeedbackExpiresAt.Value.ToString("HH:mm dd/MM/yyyy")</small>
+                }
+            </form>
         }
         else
         {
-            <div class="payment-status">Feedback hiện chưa khả dụng.</div>
+            <p class="eyebrow">ĐÁNH GIÁ</p>
+            <h2>Feedback hiện không khả dụng</h2>
+            <p>Thời hạn gửi đánh giá cho hóa đơn này đã kết thúc.</p>
         }
-    </article>
+    </section>
 </section>

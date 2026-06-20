@@ -8,6 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Always expose the development server to devices on the same LAN, regardless
+// of which Visual Studio launch profile or CLI command starts the application.
+var lanPort = builder.Configuration.GetValue<int?>("Qr:PublicPort") is { } configuredLanPort and > 0
+    ? configuredLanPort
+    : 5026;
+builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(lanPort));
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 

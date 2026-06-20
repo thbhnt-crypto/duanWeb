@@ -165,6 +165,40 @@ public class AdminFeedbackDto
     public DateTime CreatedAt { get; set; }
 }
 
+public class AdminPaidBillDto
+{
+    public long BillId { get; set; }
+
+    public int SessionId { get; set; }
+
+    public string BillCode { get; set; } = string.Empty;
+
+    public string TableName { get; set; } = string.Empty;
+
+    public string CustomerName { get; set; } = string.Empty;
+
+    public string CustomerPhone { get; set; } = string.Empty;
+
+    public DateTime PaidAt { get; set; }
+
+    public string PaymentMethod { get; set; } = string.Empty;
+
+    public string PaymentMethodLabel => PaymentMethod.ToUpperInvariant() switch
+    {
+        "CASH" => "Tiền mặt",
+        "BANK_TRANSFER" => "Chuyển khoản",
+        "CARD" => "Thẻ ngân hàng",
+        "E_WALLET" => "Ví điện tử",
+        _ => string.IsNullOrWhiteSpace(PaymentMethod) ? "Không xác định" : PaymentMethod
+    };
+
+    public decimal FinalAmount { get; set; }
+
+    public string CashierName { get; set; } = string.Empty;
+
+    public byte? FeedbackRating { get; set; }
+}
+
 public class RevenueReportLineDto
 {
     public string BillCode { get; set; } = string.Empty;

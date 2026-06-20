@@ -19,5 +19,6 @@ public interface IAdminService
     Task<IReadOnlyList<AdminDailyStockDto>> GetTodayStocksAsync();
     Task UpdateTodayStockAsync(long itemId, UpdateDailyStockRequest request);
     Task<IReadOnlyList<AdminFeedbackDto>> GetFeedbacksAsync();
+    Task<IReadOnlyList<AdminPaidBillDto>> GetPaidBillsAsync(DateTime fromDate, DateTime toDate, string? search = null);
     Task<IReadOnlyList<RevenueReportLineDto>> GetRevenueReportAsync(DateTime? fromDate, DateTime? toDate);
 }

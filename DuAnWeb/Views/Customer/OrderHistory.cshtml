@@ -5,6 +5,7 @@
     ViewData["CustomerTableName"] = Model.TableName;
     ViewData["CustomerQrToken"] = Model.QrToken;
     ViewData["CustomerSessionId"] = Model.SessionId;
+    ViewData["CustomerSessionPaid"] = Model.IsPaid;
     Layout = "_CustomerLayout";
 }
 
@@ -15,12 +16,57 @@
         <p>Theo dõi các đơn đã gửi vào bếp trong phiên hiện tại.</p>
     </div>
 
+    @if (Model.IsPaid)
+    {
+        <article class="customer-card paid-history-card">
+            <p class="eyebrow">ĐÃ THANH TOÁN</p>
+            <h2>Hóa đơn @Model.BillCode</h2>
+            <p>
+                Thanh toán lúc @(Model.PaidAt?.ToString("HH:mm dd/MM/yyyy") ?? "--")
+                · @((Model.FinalAmount ?? 0).ToString("N0")) đ
+            </p>
+            <a class="btn-primary"
+               asp-controller="Customer"
+               asp-action="CheckoutComplete"
+               asp-route-sessionId="@Model.SessionId">Xem bill điện tử</a>
+        </article>
+    }
+
+    @if (Model.PaidBills.Count > 0)
+    {
+        <section class="paid-bill-history">
+            <div class="paid-bill-history-heading">
+                <p class="eyebrow">BILL ĐIỆN TỬ GẦN ĐÂY</p>
+                <h2>Hóa đơn đã thanh toán</h2>
+            </div>
+            @foreach (var bill in Model.PaidBills)
+            {
+                <a class="paid-bill-history-item"
+                   asp-controller="Customer"
+                   asp-action="CheckoutComplete"
+                   asp-route-sessionId="@bill.SessionId">
+                    <div>
+                        <strong>@bill.BillCode</strong>
+                        <span>@bill.TableName · @bill.PaidAt.ToString("HH:mm dd/MM/yyyy")</span>
+                    </div>
+                    <div class="paid-bill-history-amount">
+                        <strong>@bill.FinalAmount.ToString("N0") đ</strong>
+                        <span>@bill.PaymentMethodLabel</span>
+                    </div>
+                </a>
+            }
+        </section>
+    }
+
     @if (Model.Orders.Count == 0)
     {
         <div class="customer-card">
             <h2>Chưa có order</h2>
             <p>Bạn chưa gửi món nào trong phiên này.</p>
-            <a class="btn-primary" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@Model.QrToken">Gọi món</a>
+            @if (!Model.IsPaid)
+            {
+                <a class="btn-primary" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@Model.QrToken">Gọi món</a>
+            }
         </div>
     }
     else

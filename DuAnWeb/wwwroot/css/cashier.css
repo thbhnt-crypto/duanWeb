@@ -904,3 +904,234 @@
         box-shadow: 0 0 16px rgba(217, 154, 33, 0.4);
     }
 }
+
+/* Unified cashier table status grid */
+.table-control-panel-full {
+    width: 100%;
+    padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.table-status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+    align-items: stretch;
+}
+
+.table-status-card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 20rem;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #d9e3dc;
+    border-top: 5px solid #aab8b1;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 10px 24px rgba(24, 33, 42, .08);
+    transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.table-status-card[hidden] {
+    display: none;
+}
+
+.table-status-card.is-serving {
+    border-top-color: #20a574;
+}
+
+.table-status-card.is-requested {
+    border-color: #e6b55a;
+    border-top-color: #d99a21;
+    box-shadow: 0 10px 26px rgba(217, 154, 33, .18);
+}
+
+.table-status-card.is-serving:hover,
+.table-status-card.is-requested:hover {
+    box-shadow: 0 16px 32px rgba(24, 33, 42, .14);
+    transform: translateY(-2px);
+}
+
+.table-card-hit-area {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}
+
+.table-card-hit-area:focus-visible {
+    outline: 3px solid #0f766e;
+    outline-offset: -4px;
+}
+
+.table-status-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem;
+    background: #f4f7f5;
+}
+
+.is-serving .table-status-card-header {
+    background: linear-gradient(135deg, #d5f5e2 0%, #f0fbf4 100%);
+}
+
+.is-requested .table-status-card-header {
+    background: linear-gradient(135deg, #ffe4b3 0%, #fff6e7 100%);
+}
+
+.table-status-identity {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: .65rem;
+}
+
+.table-status-identity .chair-icon {
+    flex: 0 0 34px;
+}
+
+.table-status-card h3 {
+    margin: 0;
+    font-size: 1.12rem;
+    font-weight: 950;
+}
+
+.table-status-card h3 span {
+    color: #52645d;
+    font-weight: 800;
+}
+
+.table-status-card-header p {
+    margin: .25rem 0 0;
+    overflow: hidden;
+    color: #52645d;
+    font-size: .78rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.table-state-badge {
+    flex: 0 0 auto;
+    border-radius: 999px;
+    padding: .32rem .55rem;
+    background: #e8ece9;
+    color: #52645d;
+    font-size: .7rem;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.is-serving .table-state-badge {
+    background: #d4f1e1;
+    color: #12643f;
+}
+
+.is-requested .table-state-badge {
+    background: #d99a21;
+    color: #fff;
+}
+
+.table-status-meta {
+    display: grid;
+    gap: .5rem;
+    margin: 0;
+    padding: 1rem 1rem .8rem;
+}
+
+.table-status-meta div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.table-status-meta dt {
+    color: #52645d;
+    font-weight: 700;
+}
+
+.table-status-meta dd {
+    margin: 0;
+    color: #111916;
+    font-weight: 950;
+    text-align: right;
+}
+
+.table-status-counts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 0 1rem 1rem;
+    overflow: hidden;
+    border: 1px solid #e3e9e5;
+    border-radius: 10px;
+    background: #f7faf7;
+}
+
+.table-status-counts div {
+    display: grid;
+    min-width: 0;
+    min-height: 68px;
+    place-items: center;
+    padding: .55rem .25rem;
+    border-right: 1px solid #e3e9e5;
+    text-align: center;
+}
+
+.table-status-counts div:last-child {
+    border-right: 0;
+}
+
+.table-status-counts strong {
+    font-size: 1.4rem;
+    line-height: 1;
+    font-weight: 950;
+}
+
+.table-status-counts span {
+    margin-top: .25rem;
+    color: #52645d;
+    font-size: .7rem;
+}
+
+.table-status-actions {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: .5rem;
+    margin: auto 1rem 1rem;
+}
+
+.table-status-actions .cashier-primary,
+.table-status-actions form,
+.table-status-actions button {
+    width: 100%;
+}
+
+.table-status-actions button {
+    min-height: 42px;
+}
+
+.table-empty-note {
+    margin: auto 1rem 1rem;
+    border-radius: 8px;
+    padding: .7rem;
+    background: #f1f5f2;
+    color: #65756d;
+    font-size: .82rem;
+    font-weight: 800;
+    text-align: center;
+}
+
+@media (max-width: 620px) {
+    .table-status-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .table-status-card {
+        min-height: 19rem;
+    }
+}

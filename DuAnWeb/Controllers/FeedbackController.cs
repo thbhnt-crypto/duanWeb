@@ -31,8 +31,9 @@ public class FeedbackController(IFeedbackService feedbackService) : Controller
 
         try
         {
-            await feedbackService.SubmitAsync(model, cancellationToken);
-            return RedirectToAction(nameof(Thanks));
+            var sessionId = await feedbackService.SubmitAsync(model, cancellationToken);
+            TempData["FeedbackSuccess"] = "Cảm ơn bạn đã gửi đánh giá.";
+            return RedirectToAction("CheckoutComplete", "Customer", new { sessionId });
         }
         catch (InvalidOperationException ex)
         {

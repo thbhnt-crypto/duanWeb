@@ -1,0 +1,116 @@
+@model IReadOnlyList<DuAnWeb.Models.Dtos.AdminPaidBillDto>
+
+@{
+    ViewData["Title"] = "Hóa đơn đã thanh toán";
+    Layout = "_AdminLayout";
+    var fromDate = ViewData["FromDate"]?.ToString();
+    var toDate = ViewData["ToDate"]?.ToString();
+    var search = ViewData["Search"]?.ToString();
+    var totalRevenue = Model.Sum(bill => bill.FinalAmount);
+}
+
+<div class="page-heading paid-bills-heading">
+    <div>
+        <p class="eyebrow">PAID BILLS</p>
+        <h1>Hóa đơn đã thanh toán</h1>
+        <p>Bấm vào mã bill hoặc nút xem bill để mở đúng hóa đơn điện tử của khách hàng.</p>
+    </div>
+    <a asp-controller="Admin" asp-action="Dashboard" class="secondary-link">Về tổng quan</a>
+</div>
+
+<form asp-controller="Admin" asp-action="PaidBills" method="get" class="paid-bills-filter">
+    <label>
+        Từ ngày
+        <input type="date" name="fromDate" value="@fromDate" />
+    </label>
+    <label>
+        Đến ngày
+        <input type="date" name="toDate" value="@toDate" />
+    </label>
+    <label class="paid-bills-search">
+        Tìm kiếm
+        <input type="search" name="search" value="@search" placeholder="Mã bill, bàn, tên hoặc SĐT" />
+    </label>
+    <button type="submit" class="primary-link">Lọc hóa đơn</button>
+</form>
+
+<section class="paid-bills-summary">
+    <article>
+        <span>Số bill</span>
+        <strong>@Model.Count</strong>
+    </article>
+    <article>
+        <span>Tổng doanh thu trong kỳ</span>
+        <strong>@totalRevenue.ToString("N0") đ</strong>
+    </article>
+</section>
+
+<section class="paid-bills-panel">
+    @if (Model.Count == 0)
+    {
+        <div class="paid-bills-empty">
+            <strong>Không tìm thấy hóa đơn</strong>
+            <p>Hãy thay đổi khoảng ngày hoặc từ khóa tìm kiếm.</p>
+        </div>
+    }
+    else
+    {
+        <div class="paid-bills-table-wrap">
+            <table class="dashboard-table paid-bills-table">
+                <thead>
+                    <tr>
+                        <th>Mã bill</th>
+                        <th>Bàn / Khách hàng</th>
+                        <th>Thanh toán</th>
+                        <th>Hình thức</th>
+                        <th>Thu ngân</th>
+                        <th>Đánh giá</th>
+                        <th class="text-end">Tổng tiền</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var bill in Model)
+                    {
+                        <tr>
+                            <td>
+                                <a class="paid-bill-code"
+                                   asp-controller="Customer"
+                                   asp-action="CheckoutComplete"
+                                   asp-route-sessionId="@bill.SessionId"
+                                   target="_blank"
+                                   rel="noopener">@bill.BillCode</a>
+                            </td>
+                            <td>
+                                <strong>@bill.TableName</strong>
+                                <small>@bill.CustomerName@(string.IsNullOrWhiteSpace(bill.CustomerPhone) ? "" : $" · {bill.CustomerPhone}")</small>
+                            </td>
+                            <td>@bill.PaidAt.ToString("HH:mm dd/MM/yyyy")</td>
+                            <td><span class="paid-method-badge">@bill.PaymentMethodLabel</span></td>
+                            <td>@(string.IsNullOrWhiteSpace(bill.CashierName) ? "--" : bill.CashierName)</td>
+                            <td>
+                                @if (bill.FeedbackRating.HasValue)
+                                {
+                                    <span class="paid-bill-rating">★ @bill.FeedbackRating/5</span>
+                                }
+                                else
+                                {
+                                    <span class="muted">Chưa có</span>
+                                }
+                            </td>
+                            <td class="text-end paid-bill-amount">@bill.FinalAmount.ToString("N0") đ</td>
+                            <td>
+                                <a class="paid-bill-view"
+                                   asp-controller="Customer"
+                                   asp-action="CheckoutComplete"
+                                   asp-route-sessionId="@bill.SessionId"
+                                   target="_blank"
+                                   rel="noopener">Xem bill</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

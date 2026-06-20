@@ -73,6 +73,52 @@
     font-weight: 900;
 }
 
+.feedback-rating-fieldset {
+    margin: 1rem 0 0;
+    border: 0;
+    padding: 0;
+}
+
+.feedback-rating-fieldset legend {
+    color: #705a4a;
+    font-size: 1rem;
+    font-weight: 800;
+}
+
+.feedback-star-rating {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+    gap: .2rem;
+    margin-top: .35rem;
+}
+
+.feedback-star-rating input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.feedback-star-rating label {
+    cursor: pointer;
+    margin: 0;
+    color: #d9c8b8;
+    font-size: 2.65rem;
+    line-height: 1;
+}
+
+.feedback-star-rating input:checked ~ label,
+.feedback-star-rating label:hover,
+.feedback-star-rating label:hover ~ label {
+    color: #f5ad18;
+}
+
+.feedback-star-rating input:focus-visible + label {
+    outline: 2px solid #9f1239;
+    outline-offset: 2px;
+}
+
 .feedback-error {
     margin-top: 1rem;
     color: #b91c1c;

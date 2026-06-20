@@ -3,7 +3,29 @@
 @{
     ViewData["Title"] = "Bàn thu ngân";
     Layout = "_InternalLayout";
-    var activeTables = Model.Tables.Where(table => table.SessionId.HasValue).ToList();
+
+    string FormatElapsedTime(DateTime? openedAt)
+    {
+        if (!openedAt.HasValue)
+        {
+            return "--";
+        }
+
+        var elapsed = DateTime.Now - openedAt.Value;
+        if (elapsed < TimeSpan.Zero)
+        {
+            elapsed = TimeSpan.Zero;
+        }
+
+        if (elapsed.TotalDays >= 1)
+        {
+            return $"{(int)elapsed.TotalDays} ngày {elapsed.Hours} giờ";
+        }
+
+        return elapsed.TotalHours >= 1
+            ? $"{(int)elapsed.TotalHours} giờ {elapsed.Minutes} phút"
+            : $"{elapsed.Minutes} phút";
+    }
 }
 
 @section Styles {
@@ -15,7 +37,7 @@
         <div>
             <p class="cashier-eyebrow">BẢNG ĐIỀU KHIỂN THU NGÂN</p>
             <h1>Trạng thái bàn trực tiếp</h1>
-            <p>Tóm tắt nhanh bàn đang phục vụ, yêu cầu thanh toán và tình trạng từng bàn.</p>
+            <p>Xem đầy đủ tình trạng từng bàn và mở bill trực tiếp ngay trên thẻ.</p>
         </div>
         <div class="live-summary-cards">
             <article class="live-summary-card serving">
@@ -46,127 +68,104 @@
         <div class="cashier-alert error">@error</div>
     }
 
-    <div class="cashier-live-layout">
-        <section class="active-tables-panel">
-            <div class="live-section-heading">
-                <div>
-                    <h2>Bàn đang hoạt động</h2>
-                    <p>Khu vực bàn đang hoạt động</p>
-                </div>
+    <section class="table-control-panel table-control-panel-full">
+        <div class="live-section-heading control-heading">
+            <div>
+                <h2>Trạng thái & điều khiển</h2>
+                <p>Tất cả bàn được hiển thị đầy đủ tại một nơi</p>
             </div>
-
-            @if (activeTables.Count == 0)
-            {
-                <article class="active-table-empty">
-                    <span class="table-icon large"></span>
-                    <strong>Chưa có bàn đang phục vụ</strong>
-                    <p>Khi khách quét QR và gọi món, bàn sẽ xuất hiện ở đây.</p>
-                </article>
-            }
-            else
-            {
-                <div class="active-table-list">
-                    @foreach (var table in activeTables)
-                    {
-                        var openedHours = table.OpenedAt.HasValue
-                            ? Math.Max(0, (int)(DateTime.Now - table.OpenedAt.Value).TotalHours)
-                            : 0;
-                        var isPaymentRequested = string.Equals(table.PaymentStatus, "PAYMENT_REQUESTED", StringComparison.OrdinalIgnoreCase);
-                        var confirmMessage = (table.TotalAmount > 0 || table.OrderCount > 0)
-                            ? $"Bàn này đang có đơn hàng hoặc hóa đơn chưa thanh toán ({table.TotalAmount.ToString("N0")} đ). Bạn có chắc chắn muốn ĐÓNG PHIÊN (dọn bàn) thủ công không? Việc này sẽ hủy hóa đơn chưa thanh toán."
-                            : "Bạn có chắc chắn muốn đóng phiên hoạt động của bàn này?";
-
-                        <article class="active-table-card @(isPaymentRequested ? "needs-payment" : "")">
-                            <header>
-                                <div>
-                                    <h3>@table.TableName <span>(@table.TableCode)</span></h3>
-                                    <p>Phiên: @(table.SessionCode ?? "--")</p>
-                                </div>
-                                @if (isPaymentRequested)
-                                {
-                                    <span class="payment-badge">Yêu cầu</span>
-                                }
-                            </header>
-
-                            <div class="active-table-meta">
-                                <span>Thời gian: <strong>@openedHours giờ</strong></span>
-                                <span>Tổng tiền: <strong>@table.TotalAmount.ToString("N0") đ</strong></span>
-                            </div>
-
-                            <div class="active-table-counts">
-                                <div><strong>@table.OrderCount</strong><span>Đơn hàng</span></div>
-                                <div><strong>@table.PreparingItemCount</strong><span>Đang chuẩn bị</span></div>
-                                <div><strong>@table.DoneItemCount</strong><span>Hoàn tất</span></div>
-                            </div>
-
-                            <div class="active-table-actions">
-                                <a class="cashier-primary outline" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId">Xem bill</a>
-                                <form asp-controller="Cashier" asp-action="ForceCloseSession" asp-route-sessionId="@table.SessionId" method="post"
-                                      onsubmit="return confirm('@confirmMessage');">
-                                    <button type="submit" class="cashier-secondary danger-outline">Đóng phiên</button>
-                                </form>
-                            </div>
-                        </article>
-                    }
-                </div>
-            }
-        </section>
-
-        <section class="table-control-panel">
-            <div class="live-section-heading control-heading">
-                <div>
-                    <h2>Trạng thái & điều khiển</h2>
-                </div>
-                <div class="control-actions">
-                    <a class="reload-button" asp-controller="Cashier" asp-action="Tables">Tải lại</a>
-                    <span>Cập nhật lúc: @Model.UpdatedAt.ToString("HH:mm")</span>
-                </div>
+            <div class="control-actions">
+                <a class="reload-button" asp-controller="Cashier" asp-action="Tables">Tải lại</a>
+                <span>Cập nhật lúc: @Model.UpdatedAt.ToString("HH:mm")</span>
             </div>
+        </div>
 
-            <div class="table-filter-tabs" role="group" aria-label="Lọc trạng thái bàn">
-                <button type="button" class="is-active" data-table-filter="all">Tất cả</button>
-                <button type="button" data-table-filter="empty">Trống</button>
-                <button type="button" data-table-filter="serving">Phục vụ</button>
-                <button type="button" data-table-filter="requested">
-                    Yêu cầu
-                    @if (Model.PaymentRequestedCount > 0)
-                    {
-                        <span class="badge-requested">@Model.PaymentRequestedCount</span>
-                    }
-                </button>
-            </div>
-
-            <div class="table-map-grid">
-                @foreach (var table in Model.Tables)
+        <div class="table-filter-tabs" role="group" aria-label="Lọc trạng thái bàn">
+            <button type="button" class="is-active" data-table-filter="all">Tất cả (@Model.TableCount)</button>
+            <button type="button" data-table-filter="empty">Trống (@(Model.TableCount - Model.ServingCount))</button>
+            <button type="button" data-table-filter="serving">Phục vụ (@(Model.ServingCount - Model.PaymentRequestedCount))</button>
+            <button type="button" data-table-filter="requested">
+                Yêu cầu thanh toán
+                @if (Model.PaymentRequestedCount > 0)
                 {
-                    var hasSession = table.SessionId.HasValue;
-                    var isPaymentRequested = string.Equals(table.PaymentStatus, "PAYMENT_REQUESTED", StringComparison.OrdinalIgnoreCase);
-                    var state = isPaymentRequested ? "requested" : hasSession ? "serving" : "empty";
-                    var tileClass = state switch
-                    {
-                        "requested" => "is-requested",
-                        "serving" => "is-serving",
-                        _ => "is-empty"
-                    };
+                    <span class="badge-requested">@Model.PaymentRequestedCount</span>
+                }
+            </button>
+        </div>
 
-                    if (hasSession)
+        <div class="table-status-grid">
+            @foreach (var table in Model.Tables)
+            {
+                var hasSession = table.SessionId.HasValue;
+                var isPaymentRequested = string.Equals(table.PaymentStatus, "PAYMENT_REQUESTED", StringComparison.OrdinalIgnoreCase);
+                var state = isPaymentRequested ? "requested" : hasSession ? "serving" : "empty";
+                var stateLabel = isPaymentRequested ? "Yêu cầu thanh toán" : hasSession ? "Đang phục vụ" : "Bàn trống";
+                var confirmMessage = (table.TotalAmount > 0 || table.OrderCount > 0)
+                    ? $"Bàn này đang có đơn hàng hoặc hóa đơn chưa thanh toán ({table.TotalAmount.ToString("N0")} đ). Bạn có chắc chắn muốn ĐÓNG PHIÊN (dọn bàn) thủ công không? Việc này sẽ hủy hóa đơn chưa thanh toán."
+                    : "Bạn có chắc chắn muốn đóng phiên hoạt động của bàn này?";
+
+                <article class="table-status-card is-@state" data-table-state="@state">
+                    @if (hasSession)
                     {
-                        <a class="table-map-tile @tileClass" data-table-state="@state" asp-controller="Cashier" asp-action="Bill" asp-route-sessionId="@table.SessionId" title="Xem bill @table.TableName">
-                            <span class="chair-icon"></span>
-                            <strong>@table.TableCode.Replace("T", "")</strong>
-                        </a>
+                        <a class="table-card-hit-area"
+                           asp-controller="Cashier"
+                           asp-action="Bill"
+                           asp-route-sessionId="@table.SessionId"
+                           aria-label="Xem bill @table.TableName"></a>
+                    }
+
+                    <header class="table-status-card-header">
+                        <div class="table-status-identity">
+                            <span class="chair-icon" aria-hidden="true"></span>
+                            <div>
+                                <h3>@table.TableName <span>(@table.TableCode)</span></h3>
+                                <p>Phiên: @(table.SessionCode ?? "--")</p>
+                            </div>
+                        </div>
+                        <span class="table-state-badge">@stateLabel</span>
+                    </header>
+
+                    <dl class="table-status-meta">
+                        <div>
+                            <dt>Thời gian</dt>
+                            <dd>@FormatElapsedTime(table.OpenedAt)</dd>
+                        </div>
+                        <div>
+                            <dt>Tổng tiền</dt>
+                            <dd>@table.TotalAmount.ToString("N0") đ</dd>
+                        </div>
+                    </dl>
+
+                    <div class="table-status-counts">
+                        <div><strong>@table.OrderCount</strong><span>Đơn hàng</span></div>
+                        <div><strong>@table.PreparingItemCount</strong><span>Đang chuẩn bị</span></div>
+                        <div><strong>@table.DoneItemCount</strong><span>Hoàn tất</span></div>
+                    </div>
+
+                    @if (hasSession)
+                    {
+                        <div class="table-status-actions">
+                            <a class="cashier-primary outline"
+                               asp-controller="Cashier"
+                               asp-action="Bill"
+                               asp-route-sessionId="@table.SessionId">Xem bill</a>
+                            <form asp-controller="Cashier"
+                                  asp-action="ForceCloseSession"
+                                  asp-route-sessionId="@table.SessionId"
+                                  method="post"
+                                  onsubmit="return confirm('@confirmMessage');">
+                                <button type="submit" class="cashier-secondary danger-outline">Đóng phiên</button>
+                            </form>
+                        </div>
                     }
                     else
                     {
-                        <div class="table-map-tile @tileClass" data-table-state="@state" title="@table.TableName đang trống">
-                            <span class="chair-icon"></span>
-                            <strong>@table.TableCode.Replace("T", "")</strong>
-                        </div>
+                        <div class="table-empty-note">Sẵn sàng đón khách</div>
                     }
-                }
-            </div>
-        </section>
-    </div>
+                </article>
+            }
+        </div>
+    </section>
 </section>
 
 @section Scripts {

@@ -3,6 +3,7 @@
     var qrToken = ViewData["CustomerQrToken"]?.ToString();
     var sessionId = ViewData["CustomerSessionId"]?.ToString();
     var hasSession = !string.IsNullOrWhiteSpace(sessionId);
+    var isPaidSession = ViewData["CustomerSessionPaid"] is true;
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -30,22 +31,25 @@
 
         @if (hasSession)
         {
-            <nav class="bottom-nav" aria-label="Điều hướng khách hàng">
-                <a class="nav-item" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@qrToken">
-                    <span class="nav-icon">Menu</span>
-                    <span>Thực đơn</span>
-                </a>
-                <a class="nav-item" asp-controller="Customer" asp-action="Cart" asp-route-qrToken="@qrToken">
-                    <span class="nav-icon">Giỏ</span>
-                    <span>Giỏ hàng</span>
-                </a>
+            <nav class="bottom-nav @(isPaidSession ? "is-paid" : "")" aria-label="Điều hướng khách hàng">
+                @if (!isPaidSession)
+                {
+                    <a class="nav-item" asp-controller="Customer" asp-action="Index" asp-route-qrToken="@qrToken">
+                        <span class="nav-icon">Menu</span>
+                        <span>Thực đơn</span>
+                    </a>
+                    <a class="nav-item" asp-controller="Customer" asp-action="Cart" asp-route-qrToken="@qrToken">
+                        <span class="nav-icon">Giỏ</span>
+                        <span>Giỏ hàng</span>
+                    </a>
+                }
                 <a class="nav-item" asp-controller="Customer" asp-action="OrderHistory" asp-route-sessionId="@sessionId">
                     <span class="nav-icon">Lịch</span>
                     <span>Lịch sử</span>
                 </a>
                 <a class="nav-item" asp-controller="Customer" asp-action="Bill" asp-route-sessionId="@sessionId">
                     <span class="nav-icon">Bill</span>
-                    <span>Hóa đơn</span>
+                    <span>@(isPaidSession ? "Bill điện tử" : "Hóa đơn")</span>
                 </a>
             </nav>
         }

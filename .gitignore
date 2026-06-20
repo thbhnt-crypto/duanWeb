@@ -30,6 +30,10 @@ publish/
 *.log
 logs/
 
+## Local UI verification artifacts
+.playwright-cli/
+output/
+
 ## OS files
 Thumbs.db
 Desktop.ini

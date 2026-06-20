@@ -8,7 +8,11 @@
     Layout = "_CustomerLayout";
 }
 
-<section class="customer-page" data-request-payment-url="@Url.Action("RequestPayment", "Customer")" data-session-id="@Model.SessionId">
+<section class="customer-page"
+         data-request-payment-url="@Url.Action("RequestPayment", "Customer")"
+         data-payment-status-url="@Url.Action("PaymentStatus", "Customer", new { sessionId = Model.SessionId })"
+         data-complete-url="@Url.Action("CheckoutComplete", "Customer", new { sessionId = Model.SessionId })"
+         data-session-id="@Model.SessionId">
     <div class="customer-welcome">
         <p class="eyebrow">THANH TOÁN</p>
         <h2>Hóa đơn @Model.TableName</h2>

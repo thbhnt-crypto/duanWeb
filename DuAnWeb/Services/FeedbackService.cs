@@ -29,7 +29,7 @@ public class FeedbackService(ApplicationDbContext db) : IFeedbackService
         };
     }
 
-    public async Task SubmitAsync(FeedbackFormViewModel model, CancellationToken cancellationToken = default)
+    public async Task<long> SubmitAsync(FeedbackFormViewModel model, CancellationToken cancellationToken = default)
     {
         var bill = await FindBillByTokenAsync(model.Token, cancellationToken);
 
@@ -57,6 +57,7 @@ public class FeedbackService(ApplicationDbContext db) : IFeedbackService
         });
 
         await db.SaveChangesAsync(cancellationToken);
+        return bill.SessionId;
     }
 
     private Task<Bill?> FindBillByTokenAsync(Guid token, CancellationToken cancellationToken)

@@ -366,6 +366,59 @@ public class AdminService(ApplicationDbContext db, IQrService qrService) : IAdmi
             })
             .ToListAsync();
 
+    public async Task<IReadOnlyList<AdminPaidBillDto>> GetPaidBillsAsync(
+        DateTime fromDate,
+        DateTime toDate,
+        string? search = null)
+    {
+        var from = fromDate.Date;
+        var toExclusive = toDate.Date.AddDays(1);
+        var normalizedSearch = search?.Trim();
+
+        var query = db.Bills
+            .AsNoTracking()
+            .Include(bill => bill.Payment)
+                .ThenInclude(payment => payment!.ConfirmedByUser)
+            .Include(bill => bill.CustomerFeedbacks)
+            .Include(bill => bill.Session)
+                .ThenInclude(session => session.Table)
+            .Where(bill => bill.PaymentStatus == PaymentStatus.PAID)
+            .Where(bill => bill.PaidAt >= from && bill.PaidAt < toExclusive);
+
+        if (!string.IsNullOrWhiteSpace(normalizedSearch))
+        {
+            query = query.Where(bill =>
+                bill.BillCode.Contains(normalizedSearch)
+                || bill.Session.Table.TableName.Contains(normalizedSearch)
+                || (bill.Session.CustomerNameSnapshot != null && bill.Session.CustomerNameSnapshot.Contains(normalizedSearch))
+                || (bill.Session.CustomerPhoneSnapshot != null && bill.Session.CustomerPhoneSnapshot.Contains(normalizedSearch)));
+        }
+
+        var bills = await query
+            .OrderByDescending(bill => bill.PaidAt)
+            .ThenByDescending(bill => bill.BillId)
+            .Take(500)
+            .ToListAsync();
+
+        return bills.Select(bill => new AdminPaidBillDto
+        {
+            BillId = bill.BillId,
+            SessionId = checked((int)bill.SessionId),
+            BillCode = bill.BillCode,
+            TableName = bill.Session.Table.TableName,
+            CustomerName = bill.Session.CustomerNameSnapshot ?? "Khách lẻ",
+            CustomerPhone = bill.Session.CustomerPhoneSnapshot ?? string.Empty,
+            PaidAt = bill.PaidAt ?? bill.Payment?.ConfirmedAt ?? bill.UpdatedAt ?? bill.CreatedAt,
+            PaymentMethod = bill.Payment?.PaymentMethod ?? string.Empty,
+            FinalAmount = bill.FinalAmount,
+            CashierName = bill.Payment?.ConfirmedByUser?.FullName ?? string.Empty,
+            FeedbackRating = bill.CustomerFeedbacks
+                .OrderByDescending(feedback => feedback.CreatedAt)
+                .Select(feedback => (byte?)feedback.Rating)
+                .FirstOrDefault()
+        }).ToList();
+    }
+
     public async Task<IReadOnlyList<RevenueReportLineDto>> GetRevenueReportAsync(DateTime? fromDate, DateTime? toDate)
     {
         var from = (fromDate ?? DateTime.Today).Date;

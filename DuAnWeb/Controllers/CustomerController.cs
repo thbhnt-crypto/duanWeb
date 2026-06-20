@@ -1,7 +1,7 @@
 using DuAnWeb.Models.ViewModels.Customer;
 using DuAnWeb.Services.Interfaces;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System;
 
 namespace DuAnWeb.Controllers;
@@ -16,45 +16,41 @@ public class CustomerController : Controller
     }
 
     [HttpGet]
-    public IActionResult Index(string? qrToken)
+    public IActionResult Index(string? qrToken, bool scan = false)
     {
         if (string.IsNullOrWhiteSpace(qrToken))
         {
             return View("InvalidQr");
         }
 
-        var phone = Request.Cookies["customer_phone"];
-        if (!string.IsNullOrWhiteSpace(phone))
-        {
-            var customer = _customerOrderService.GetCustomerByPhone(phone);
-            if (customer != null)
-            {
-                var model = _customerOrderService.IdentifyAndOpenMenu(qrToken, customer.PhoneNumber, customer.DisplayName);
-                if (model is null)
-                {
-                    return View("InvalidQr");
-                }
-
-                // Renew the cookie for 30 days
-                Response.Cookies.Append("customer_phone", customer.PhoneNumber, new CookieOptions
-                {
-                    Expires = DateTimeOffset.UtcNow.AddDays(30),
-                    HttpOnly = true,
-                    IsEssential = true
-                });
-
-                return View(model);
-            }
-        }
-
-        // Show identify page
-        var isQrValid = _customerOrderService.OpenCustomerMenu(qrToken) != null;
-        if (!isQrValid)
+        var qrInfo = _customerOrderService.GetQrInfo(qrToken);
+        if (qrInfo is null)
         {
             return View("InvalidQr");
         }
 
-        ViewData["CustomerQrToken"] = qrToken;
+        // QR links include scan=true, so every fresh QR scan must confirm phone again.
+        // Internal navigation omits scan=true and may reuse the confirmed phone cookie.
+        if (!scan)
+        {
+            var phone = Request.Cookies["customer_phone"];
+            if (!string.IsNullOrWhiteSpace(phone))
+            {
+                var customer = _customerOrderService.GetCustomerByPhone(phone);
+                if (customer != null)
+                {
+                    var model = _customerOrderService.IdentifyAndOpenMenu(qrInfo.QrToken, customer.PhoneNumber, customer.DisplayName);
+                    if (model is not null)
+                    {
+                        RenewCustomerPhoneCookie(customer.PhoneNumber);
+                        return View(model);
+                    }
+                }
+            }
+        }
+
+        ViewData["CustomerQrToken"] = qrInfo.QrToken;
+        ViewData["CustomerTableName"] = qrInfo.TableName;
         ViewData["HideNav"] = true;
         return View("Identify");
     }
@@ -82,7 +78,7 @@ public class CustomerController : Controller
         var model = _customerOrderService.IdentifyAndOpenMenu(qrToken, customer.PhoneNumber, customer.DisplayName);
         if (model is null)
         {
-            return View("InvalidQr");
+            return RedirectToAction(nameof(Index), new { qrToken, scan = true });
         }
 
         return View(model);
@@ -94,14 +90,9 @@ public class CustomerController : Controller
         var customer = _customerOrderService.GetCustomerByPhone(phone);
         if (customer != null)
         {
-            Response.Cookies.Append("customer_phone", customer.PhoneNumber, new CookieOptions
-            {
-                Expires = DateTimeOffset.UtcNow.AddDays(30),
-                HttpOnly = true,
-                IsEssential = true
-            });
             return Json(new { exists = true, name = customer.DisplayName });
         }
+
         return Json(new { exists = false });
     }
 
@@ -122,20 +113,22 @@ public class CustomerController : Controller
             return BadRequest(new { success = false, message = "Vui lòng nhập họ và tên." });
         }
 
-        var model = _customerOrderService.IdentifyAndOpenMenu(request.QrToken, phone, string.IsNullOrWhiteSpace(name) ? (customer?.DisplayName ?? "") : name);
-        if (model == null)
+        var access = _customerOrderService.ValidateTableAccess(request.QrToken, phone);
+        if (!access.Success)
         {
-            return BadRequest(new { success = false, message = "QR không hợp lệ hoặc không thể khởi tạo phiên ăn." });
+            return BadRequest(new { success = false, message = access.Message });
         }
 
-        Response.Cookies.Append("customer_phone", phone, new CookieOptions
+        var displayName = string.IsNullOrWhiteSpace(name) ? (customer?.DisplayName ?? string.Empty) : name;
+        var model = _customerOrderService.IdentifyAndOpenMenu(request.QrToken, phone, displayName);
+        if (model == null)
         {
-            Expires = DateTimeOffset.UtcNow.AddDays(30),
-            HttpOnly = true,
-            IsEssential = true
-        });
+            return BadRequest(new { success = false, message = "Số điện thoại không khớp với phiên đang hoạt động của bàn này." });
+        }
 
-        return Json(new { success = true, redirectUrl = Url.Action("Index", new { qrToken = request.QrToken }) });
+        RenewCustomerPhoneCookie(phone);
+
+        return Json(new { success = true, redirectUrl = Url.Action(nameof(Index), new { qrToken = request.QrToken }) });
     }
 
     [HttpPost]
@@ -244,14 +237,16 @@ public class CustomerController : Controller
             return View("InvalidQr");
         }
 
-        return View(new CheckoutCompleteViewModel
+        return View(bill);
+    }
+
+    private void RenewCustomerPhoneCookie(string phone)
+    {
+        Response.Cookies.Append("customer_phone", phone, new CookieOptions
         {
-            SessionId = bill.SessionId,
-            TableName = bill.TableName,
-            BillCode = bill.BillCode,
-            FinalAmount = bill.FinalAmount ?? bill.Total,
-            PaidAt = bill.PaidAt,
-            FeedbackToken = bill.FeedbackToken
+            Expires = DateTimeOffset.UtcNow.AddDays(30),
+            HttpOnly = true,
+            IsEssential = true
         });
     }
 }

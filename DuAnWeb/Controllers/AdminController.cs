@@ -79,12 +79,17 @@ public class AdminController(
     public async Task<IActionResult> Tables()
     {
         var baseUrl = GetQrBaseUrl();
+        ViewData["QrBaseUrl"] = baseUrl;
         return View(await adminService.GetTablesAsync(baseUrl));
     }
 
     [HttpGet]
     public async Task<IActionResult> TableQr(int id)
     {
+        Response.Headers.CacheControl = "no-store, no-cache, must-revalidate, max-age=0";
+        Response.Headers.Pragma = "no-cache";
+        Response.Headers.Expires = "0";
+
         var baseUrl = GetQrBaseUrl();
         var table = await adminService.GetTableAsync(id, baseUrl);
         return table == null
@@ -106,6 +111,22 @@ public class AdminController(
     [HttpGet]
     public async Task<IActionResult> Feedbacks()
         => View(await adminService.GetFeedbacksAsync());
+
+    [HttpGet]
+    public async Task<IActionResult> PaidBills(DateTime? fromDate, DateTime? toDate, string? search)
+    {
+        var from = (fromDate ?? DateTime.Today.AddDays(-30)).Date;
+        var to = (toDate ?? DateTime.Today).Date;
+        if (from > to)
+        {
+            (from, to) = (to, from);
+        }
+
+        ViewData["FromDate"] = from.ToString("yyyy-MM-dd");
+        ViewData["ToDate"] = to.ToString("yyyy-MM-dd");
+        ViewData["Search"] = search?.Trim() ?? string.Empty;
+        return View(await adminService.GetPaidBillsAsync(from, to, search));
+    }
 
     [HttpGet]
     public async Task<IActionResult> ExportRevenue(DateTime? fromDate, DateTime? toDate)
@@ -179,6 +200,13 @@ public class AdminController(
         var port = configuration.GetValue<int?>("Qr:PublicPort") is { } configuredPort and > 0
             ? configuredPort
             : Request.Host.Port ?? 5026;
+        var requestHost = Request.Host.Host;
+        if (IPAddress.TryParse(requestHost, out var requestIp)
+            && IsPrivateIpv4Address(requestIp.ToString()))
+        {
+            return $"http://{requestIp}:{port}";
+        }
+
         var lanIp = GetLanIpv4Address();
 
         if (!string.IsNullOrWhiteSpace(lanIp))
@@ -196,11 +224,25 @@ public class AdminController(
     {
         try
         {
-            var addresses = NetworkInterface.GetAllNetworkInterfaces()
+            var interfaces = NetworkInterface.GetAllNetworkInterfaces()
                 .Where(networkInterface =>
                     networkInterface.OperationalStatus == OperationalStatus.Up
-                    && networkInterface.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                .SelectMany(networkInterface => networkInterface.GetIPProperties().UnicastAddresses)
+                    && networkInterface.NetworkInterfaceType != NetworkInterfaceType.Loopback
+                    && networkInterface.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+                .Select(networkInterface => new
+                {
+                    NetworkInterface = networkInterface,
+                    Properties = networkInterface.GetIPProperties()
+                })
+                .Where(item => item.Properties.GatewayAddresses.Any(gateway =>
+                    gateway.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                    && !gateway.Address.Equals(IPAddress.Any)))
+                .OrderBy(item => item.NetworkInterface.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? 0 : 1)
+                .ThenByDescending(item => item.NetworkInterface.Speed)
+                .ToList();
+
+            var addresses = interfaces
+                .SelectMany(item => item.Properties.UnicastAddresses)
                 .Select(unicastAddress => unicastAddress.Address)
                 .Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
                 .Where(address => !IPAddress.IsLoopback(address))
@@ -209,9 +251,7 @@ public class AdminController(
                 .Distinct()
                 .ToList();
 
-            return addresses.FirstOrDefault(address => address.StartsWith("192.168.", StringComparison.Ordinal))
-                ?? addresses.FirstOrDefault(address => address.StartsWith("10.", StringComparison.Ordinal))
-                ?? addresses.FirstOrDefault();
+            return addresses.FirstOrDefault();
         }
         catch
         {

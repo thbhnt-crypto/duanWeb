@@ -31,16 +31,24 @@
             Số điện thoại
             <input asp-for="CustomerPhone" maxlength="20" />
         </label>
-        <label>
-            Đánh giá
-            <select asp-for="Rating">
-                <option value="5">5 - Rất hài lòng</option>
-                <option value="4">4 - Hài lòng</option>
-                <option value="3">3 - Tạm ổn</option>
-                <option value="2">2 - Chưa tốt</option>
-                <option value="1">1 - Cần cải thiện</option>
-            </select>
-        </label>
+        <fieldset class="feedback-rating-fieldset">
+            <legend>Đánh giá của bạn</legend>
+            <div class="feedback-star-rating" role="radiogroup" aria-label="Chọn số sao đánh giá">
+                @for (var rating = 5; rating >= 1; rating--)
+                {
+                    if (rating == Model.Rating)
+                    {
+                        <input id="feedback-rating-@rating" asp-for="Rating" type="radio" value="@rating" checked />
+                    }
+                    else
+                    {
+                        <input id="feedback-rating-@rating" asp-for="Rating" type="radio" value="@rating" />
+                    }
+                    <label for="feedback-rating-@rating" title="@rating sao">★</label>
+                }
+            </div>
+            <span asp-validation-for="Rating" class="feedback-error"></span>
+        </fieldset>
         <label>
             Góp ý
             <textarea asp-for="Comment" maxlength="1000" required></textarea>
